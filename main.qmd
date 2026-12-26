@@ -41,18 +41,443 @@ library(ggplot2)
 
 ## Geometry of the simplex
 
-<!-- Simplex, closure, perturbation, powering, clr/alr/ilr, the (F, K) pairs,
-     linear maps, straight lines x ⊕ h ⊙ u, vertex directions. -->
+This section recalls the geometry of the simplex introduced by @aitchison1986
+and developed by @egozcue2003 and @pawlowsky2015. Vectors are columns, and
+$\log$ and $\exp$ act on vectors and matrices entry by entry. We write $I_d$ for
+the $d \times d$ identity matrix, $1_d$ and $0_d$ for the vectors of $d$ ones
+and $d$ zeros, $1_{d \times d}$ for the $d \times d$ matrix of ones, and
+$G_d \defeq I_d - \tfrac{1}{d} 1_{d \times d}$.
+
+### The simplex as a vector space
+
+A composition with $d$ parts is a vector of positive shares that sum to one,
+such as the shares of the age groups 18–39, 40–64 and 65+ in the population of a
+department ($d = 3$). The set of such vectors is the simplex
+$$
+    \cS^d \defeq \Big\{ x \in \bR^d : x_1, \ldots, x_d > 0, \ \sum_{i=1}^d x_i = 1 \Big\} ,
+$$
+and the closure $\cC(x) \defeq x / \sum_{i=1}^d x_i$ maps any vector of positive
+numbers to $\cS^d$. Only the ratios between the parts carry information:
+$\cC(x) = \cC(c\,x)$ for every $c > 0$.
+
+The simplex has its own addition and scalar multiplication. For $x, y \in \cS^d$
+and $\lambda \in \bR$, the perturbation and the powering are
+$$
+    x \oplus y \defeq \cC(x_1 y_1, \ldots, x_d y_d) ,
+    \qquad
+    \lambda \odot x \defeq \cC(x_1^\lambda, \ldots, x_d^\lambda) .
+$$
+With these two operations, $\cS^d$ is a vector space of dimension $d - 1$. Its
+neutral element is the balanced composition $\cC(1, \ldots, 1)$, and the
+opposite of $x$ is $\ominus x \defeq \cC(1/x_1, \ldots, 1/x_d)$. Perturbing the
+age shares by $\cC(1, 1, 2)$, for instance, doubles the share of the 65+ group
+relative to each of the two other groups, and leaves the ratio between these two
+groups unchanged.
+
+### Log-ratio coordinates
+
+The centered log-ratio transformation of $x \in \cS^d$ is
+$$
+    \clr(x) \defeq \log \frac{x}{g(x)} = G_d \log x ,
+$$ {#eq-clr}
+where $g(x) = (x_1 \cdots x_d)^{1/d}$ is the geometric mean of the parts. The
+entries of $\clr(x)$ sum to zero, and $\clr$ is a one-to-one map from $\cS^d$
+onto the hyperplane $\{v \in \bR^d : 1_d^\top v = 0\}$, with inverse
+$v \mapsto \cC(\exp v)$. It turns the operations of the simplex into the usual
+ones: $\clr(x \oplus y) = \clr(x) + \clr(y)$ and
+$\clr(\lambda \odot x) = \lambda \clr(x)$. The Aitchison inner product and norm
+are
+$$
+    \langle x, y \rangle_A \defeq \clr(x)^\top \clr(y) ,
+    \qquad
+    \| x \|_A \defeq \sqrt{\langle x, x \rangle_A} .
+$$
+
+The vector $\clr(x)$ has $d$ entries for $d - 1$ degrees of freedom, so
+regressions use coordinates with $d - 1$ entries instead. Two choices are
+common.
+
+- **Isometric log-ratio (ilr) coordinates** [@egozcue2003]. A contrast matrix is
+  a $d \times (d - 1)$ matrix $V$ whose columns are the clr transforms of an
+  orthonormal basis of $\cS^d$. It satisfies
+  $$
+      V^\top V = I_{d-1} , \qquad V V^\top = G_d , \qquad V^\top 1_d = 0_{d-1} ,
+  $$
+  and the ilr coordinates of $x$ are
+  $\ilr_V(x) \defeq V^\top \log x = V^\top \clr(x)$, with
+  $\clr(x) = V \ilr_V(x)$. The map $\ilr_V$ is an isometry from
+  $(\cS^d, \langle\cdot,\cdot\rangle_A)$ onto $\bR^{d-1}$ with the usual inner
+  product.
+
+- **Additive log-ratio (alr) coordinates** [@aitchison1986]. With the last part
+  as reference,
+  $\alr_d(x) \defeq \big( \log(x_1/x_d), \ldots, \log(x_{d-1}/x_d) \big)^\top$.
+  Let
+  $$
+      F_d \defeq \begin{bmatrix}
+                   I_{d-1} & -1_{d-1}
+                 \end{bmatrix},
+      \qquad K_d \defeq \begin{bmatrix}
+                          I_{d-1} - \tfrac{1}{d} 1_{(d-1) \times (d-1)} \\
+                          -\tfrac{1}{d} 1_{d-1}^\top
+                        \end{bmatrix},
+  $$
+  of sizes $(d - 1) \times d$ and $d \times (d - 1)$. Then
+  $\alr_d(x) = F_d \clr(x)$ and $\clr(x) = K_d \alr_d(x)$. A different reference
+  part amounts to permuting the parts first. Unlike $\ilr_V$, the map $\alr_d$
+  is not an isometry.
+
+Both cases fit one pattern, which is the one `CoDaImpact` stores for every
+compositional variable of a model: a pair of matrices $(F, K)$, of sizes
+$(d - 1) \times d$ and $d \times (d - 1)$, such that the coordinates
+$x^* \in \bR^{d-1}$ of $x$ satisfy
+$$
+    x^* = F \clr(x) , \qquad \clr(x) = K x^* .
+$$ {#eq-FK}
+For ilr coordinates $(F, K) = (V^\top, V)$, and for alr coordinates
+$(F, K) = (F_d, K_d)$. In both cases $K F = G_d$, the matrix that maps any
+vector of $\bR^d$ to its centered version. Throughout, a star marks coordinates.
+
+### Linear maps
+
+The regression models of the next section are built from linear maps between
+simplices and the real line. Their general form is known [@pawlowsky2015]:
+
+- every linear map from $\cS^l$ to $\cS^d$ is of the form
+  $x \mapsto A \boxdot x \defeq \cC(\exp(A \log x))$, for a unique $d \times l$
+  matrix $A$ whose rows and columns sum to zero, and
+  $$
+      \clr(A \boxdot x) = A \clr(x) ;
+  $$ {#eq-boxdot}
+- every linear map from $\cS^d$ to $\bR$ is of the form
+  $x \mapsto \langle b, x \rangle_A = \clr(b)^\top \clr(x)$ for a unique
+  $b \in \cS^d$;
+- every linear map from $\bR$ to $\cS^d$ is of the form
+  $\lambda \mapsto \lambda \odot \beta$ for a unique $\beta \in \cS^d$.
+
+In coordinates, the zero-sum matrix $A$ corresponds to the
+$(d - 1) \times (l - 1)$ matrix $A^* = F_d A K_l$, where $(F_d, K_d)$ and
+$(F_l, K_l)$ are the pairs of @eq-FK for $\cS^d$ and $\cS^l$; conversely
+$A = K_d A^* F_l$.
+
+### Straight lines
+
+The straight line through $x \in \cS^d$ in the direction $u \in \cS^d$ is
+$$
+    x(h) \defeq x \oplus h \odot u ,
+    \qquad
+    \clr x(h) = \clr x + h \clr u ,
+    \qquad h \in \bR .
+$$ {#eq-line}
+Part by part,
+$$
+    x_j(h) = \frac{x_j u_j^h}{\sum_{k=1}^d x_k u_k^h} ,
+    \qquad j = 1, \ldots, d .
+$$
+Two facts about these lines drive the interpretation of every model in this
+article.
+
+- **Ratios change exactly and uniformly.** For any two parts $j$ and $l$,
+  $$
+      \frac{x_j(h)}{x_l(h)} = \frac{x_j}{x_l} \Big( \frac{u_j}{u_l} \Big)^h ,
+  $$
+  so moving along the line multiplies the ratio $x_j/x_l$ by the same factor
+  $(u_j/u_l)^h$ whatever the starting point $x$.
+
+- **Shares change only approximately, and in a way that depends on the start.**
+  Differentiating $\log x_j(h)$ at $h = 0$ gives, for a small step $h$,
+  $$
+      x_j(h) \approx x_j \Big( 1 + h \big( \log u_j - x^\top \log u \big) \Big) ,
+  $$
+  where the term $x^\top \log u$ depends on all the shares of the starting
+  point.
+
+A useful family of directions are the vertex directions
+$e_m \defeq \cC(1, \ldots, 1, e, 1, \ldots, 1)$, with $e = \exp(1)$ in position
+$m$. Along $e_m$, the ratio of part $m$ to any other part is multiplied by
+$e^h$, the ratios between the other parts do not change, and $x_m(h) \to 1$ as
+$h \to +\infty$.
 
 ## Regression models and inference
 
-<!-- The three model types, the general model, OLS in coordinates, clr
-     coefficients (B is d x l; COEF_CLR = B^T), covariance Omega_y ⊗ Omega_x. -->
+### Three models in the simplex
 
-## Interpreting impacts
+Each observation $i = 1, \ldots, n$ has a response and an explanatory variable,
+and each can be a scalar or a composition. The linear maps of the previous
+section give one linear model for each case with at least one composition:
 
-<!-- Fitted response along a straight line, share-ratio impacts (29), (32), (35),
-     choice of Xdir, first-order variations eta, semi-elasticities. -->
+- **scalar on composition**, with $Y_i \in \bR$ and $X_i \in \cS^l$:
+  $$
+      Y_i = a + \langle b, X_i \rangle_A + \eps_i ,
+      \qquad a \in \bR , \ b \in \cS^l ;
+  $$ {#eq-model-sc}
+- **composition on scalar**, with $Y_i \in \cS^d$ and $Z_i \in \bR$:
+  $$
+      Y_i = \alpha \oplus Z_i \odot \gamma \oplus \eps_i ,
+      \qquad \alpha, \gamma \in \cS^d ;
+  $$ {#eq-model-cs}
+- **composition on composition**, with $Y_i \in \cS^d$ and $X_i \in \cS^l$:
+  $$
+      Y_i = \alpha \oplus B \boxdot X_i \oplus \eps_i ,
+      \qquad \alpha \in \cS^d ,
+  $$ {#eq-model-cc}
+  where $B$ is a $d \times l$ matrix whose rows and columns sum to zero.
+
+With several explanatory variables, their effects add up: by $+$ for a scalar
+response, and by $\oplus$ for a compositional one. For instance, a model for the
+vote shares of three political blocks ($d = 3$) in terms of the age shares
+($l = 3$) and of a scalar rate $Z_i$ is
+$Y_i = \alpha \oplus Z_i \odot \gamma \oplus B \boxdot X_i \oplus \eps_i$.
+
+For a scalar response, the errors $\eps_i$ are i.i.d. $\cN(0, \sigma^2)$. For a
+compositional response, they are i.i.d. random compositions whose clr transforms
+are centered normal vectors with a $d \times d$ covariance matrix $\Omega_y$
+[@pawlowsky2015]. Since $\clr(\eps_i)$ sums to zero, the rows and columns of
+$\Omega_y$ sum to zero, and $\Omega_y$ is singular.
+
+### Estimation in coordinates
+
+Taking the coordinates of @eq-FK on both sides turns each model into an ordinary
+multivariate linear model. For the composition-on-composition model, apply
+$\clr$ to @eq-model-cc, use @eq-boxdot, then multiply by $F_y$ and write
+$\clr(X_i) = K_x X_i^*$:
+$$
+    Y_i^* = \alpha^* + B^* X_i^* + \eps_i^* ,
+    \qquad B^* \defeq F_y B K_x ,
+$$
+where $\alpha^* = F_y \clr(\alpha)$ and $\eps_i^* = F_y \clr(\eps_i)$. The
+matrix $B^*$ has size $(d - 1) \times (l - 1)$, and the errors $\eps_i^*$ are
+i.i.d. $\cN(0_{d-1}, \Sigma)$ with $\Sigma = F_y \Omega_y F_y^\top$. In the same
+way, @eq-model-cs becomes $Y_i^* = \alpha^* + Z_i \gamma^* + \eps_i^*$ with
+$\gamma^* = F_y \clr(\gamma)$, and @eq-model-sc becomes
+$Y_i = a + b^{*\top} X_i^* + \eps_i$ with $b^* = K_x^\top \clr(b)$.
+
+The parameters in coordinates are estimated by ordinary least squares, one
+equation per coordinate of the response, which is what `lm()` does with a matrix
+response. The estimates are then mapped back to clr form with the matrices $K$
+and $F$:
+$$
+    \hat B = K_y \hat B^* F_x ,
+    \qquad
+    \clr(\hat\gamma) = K_y \hat\gamma^* ,
+    \qquad
+    \clr(\hat b) = F_x^\top \hat b^* .
+$$ {#eq-clr-coef}
+The matrix $\hat B$ has size $d \times l$: one row per part of the response and
+one column per part of the explanatory variable. `CoDaImpact` reports its
+transpose $\hat B^\top$, with one row per part of the explanatory variable.
+
+These clr coefficients do not depend on the choice of coordinates. Moving from
+one pair $(F, K)$ to another changes the coordinates by an invertible linear
+map, on the response and on the explanatory side; the OLS estimates in
+coordinates change by the same maps, and @eq-clr-coef undoes them. Fitting the
+model with ilr or with alr coordinates, on either side, therefore gives the same
+$\hat B$, $\clr(\hat\gamma)$ and $\clr(\hat b)$. The examples in @sec-examples
+check this numerically.
+
+### Inference for the clr coefficients
+
+Stack the $n$ observations of the model in coordinates as rows:
+$$
+    Y^* = \mathbf{X} \Theta + E ,
+$$
+where $Y^*$ is $n \times q$, with $q = d - 1$ for a compositional response and
+$q = 1$ for a scalar one; $\mathbf{X}$ is the $n \times p$ regressor matrix,
+with a column of ones and the scalar variables and coordinates of the
+compositional variables; $\Theta$ is the $p \times q$ matrix of parameters; and
+the rows of $E$ are i.i.d. $\cN(0_q, \Sigma)$. Let
+$C \defeq (\mathbf{X}^\top \mathbf{X})^{-1}$, and for a compositional
+explanatory variable $X$ with $l$ parts, let $C_x$ be the
+$(l - 1) \times (l - 1)$ block of $C$ for the coordinates of $X$. The OLS
+estimate of $\Sigma$ is $\hat\Sigma = \hat E^\top \hat E / (n - p)$, with
+$\hat E$ the residuals.
+
+::: {#prp-clr-cov}
+## Covariance of the clr coefficients
+
+For a compositional response and a compositional explanatory variable, let
+$$
+    \Omega_y \defeq K_y \Sigma K_y^\top ,
+    \qquad
+    \Omega_x \defeq F_x^\top C_x F_x ,
+$$
+of sizes $d \times d$ and $l \times l$. Then, for all parts $k, k'$ of the
+response and $j, j'$ of the explanatory variable,
+$$
+    \cov(\hat B_{kj}, \hat B_{k'j'}) = (\Omega_y)_{kk'} (\Omega_x)_{jj'} .
+$$
+For a scalar explanatory variable, the same holds with $F_x$ replaced by $1$ and
+$C_x$ by the diagonal entry of $C$ for that variable. For a scalar response, it
+holds with $K_y$ replaced by $1$ and $\Sigma$ by $\sigma^2$.
+:::
+
+The proof, in @sec-app-cov, applies the usual covariance of the OLS estimator of
+a multivariate linear model to @eq-clr-coef. Two remarks follow from it. First,
+$\Omega_y = K_y \Sigma K_y^\top$ is the clr covariance of the errors introduced
+above, and $\Omega_x$ is unchanged by a change of coordinates of $X$; so the
+covariance of the clr coefficients, like the coefficients themselves, does not
+depend on the choice of ilr or alr. Second, under normal errors, $\hat B_{kj}$
+is normal and independent of $\hat\Sigma$, so replacing $\Sigma$ by $\hat\Sigma$
+in $\Omega_y$ gives exact Student intervals with $n - p$ degrees of freedom
+[@dargel2024csda]:
+$$
+    \hat B_{kj} \pm t_{n-p, 1-\alpha/2} \sqrt{(\hat\Omega_y)_{kk} (\hat\Omega_x)_{jj}} .
+$$ {#eq-ci-clr}
+
+A clr coefficient compares one part of the response with the geometric mean of
+all the parts, which is hard to read on its own. The difference
+$B_{kj} - B_{rj}$ between two parts $k$ and $r$ of the response is easier to
+interpret: it drives the ratio $Y_k / Y_r$, as @sec-impacts shows. By
+@prp-clr-cov, its variance is
+$$
+    \var(\hat B_{kj} - \hat B_{rj})
+    = (\Omega_x)_{jj} \big( (\Omega_y)_{kk} + (\Omega_y)_{rr} - 2 (\Omega_y)_{kr} \big) ,
+$$ {#eq-var-diff}
+which gives intervals for these differences in the same way.
+
+## Interpreting impacts {#sec-impacts}
+
+All the impact measures of `CoDaImpact` answer one question: how does the fitted
+response move when one explanatory variable moves, all the others being fixed? A
+scalar variable moves from $z_0$ to $z_0 + h$. A compositional variable moves
+along the straight line @eq-line, $x(h) = x_0 \oplus h \odot u$, in a direction
+$u \in \cS^l$ chosen by the user.
+
+### The fitted response along a straight line
+
+By linearity of the three models, the fitted response $\hat y(h)$ moves along a
+straight line too, starting from the fitted value $\hat y_0$ of the chosen
+observation:
+
+  | Response      | Explanatory   | Fitted response $\hat y(h)$                  |
+  | ------------- | ------------- | -----------------------------                |
+  | scalar        | composition   | $\hat y_0 + h \, \clr(\hat b)^\top \clr(u)$  |
+  | composition   | scalar        | $\hat y_0 \oplus h \odot \hat\gamma$         |
+  | composition   | composition   | $\hat y_0 \oplus h \odot (\hat B \boxdot u)$ |
+
+  : Fitted response when the explanatory variable moves by $h$. {#tbl-path}
+
+For a compositional response, this reads
+$$
+    \clr \hat y(h) = \clr \hat y_0
+                     + h \, g , \qquad g \defeq \begin{cases}
+                                                  \clr(\hat\gamma) & \text{for a scalar explanatory variable,} \\
+                                                  \hat B \clr(u)   & \text{for a compositional one.}
+                                                \end{cases}
+$$ {#eq-path-g}
+These formulas are exact. When $u$ has Aitchison norm one, $h$ is the Aitchison
+distance travelled by the explanatory variable.
+
+### Share-ratio impacts
+
+By the first fact about straight lines, ratios of parts change in a simple way
+along @eq-line, on the explanatory side as well as on the response side.
+@dargel2024csda use this to define impact measures that compare the change of
+the response with the change of a ratio of two parts. With $j \neq l$ two parts
+of a composition, and $\theta$ the measure:
+
+- **scalar response, compositional explanatory variable**:
+  $$
+      \theta
+      = \frac{\diff \hat y / \diff h}{\diff \log(x_j / x_l) / \diff h}
+      = \frac{\clr(\hat b)^\top \clr(u)}{\log(u_j / u_l)} .
+  $$ {#eq-imp-sc}
+  When $x_j / x_l$ is multiplied by $1 + \rho$ along the line, $\hat y$ changes
+  by exactly $\theta \log(1 + \rho) \approx \theta \rho$;
+
+- **compositional response, scalar explanatory variable**:
+  $$
+      \theta
+      = \frac{\diff \log(\hat y_j / \hat y_l)}{\diff h}
+      = \log(\hat\gamma_j / \hat\gamma_l)
+      = \clr(\hat\gamma)_j - \clr(\hat\gamma)_l .
+  $$ {#eq-imp-cs}
+  When $Z$ increases by $\delta$, $\hat y_j / \hat y_l$ is multiplied by exactly
+  $e^{\delta \theta}$;
+
+- **compositional response and explanatory variable**, with $j \neq l$ two parts
+  of the response and $j' \neq l'$ two parts of the explanatory variable, the
+  share-ratio elasticity
+  $$
+      \theta
+      = \SRE_{jl, j'l'}(u)
+      = \frac{\diff \log(\hat y_j / \hat y_l) / \diff h}{\diff \log(x_{j'} / x_{l'}) / \diff h}
+      = \frac{\sum_{k=1}^l (\hat B_{jk} - \hat B_{lk}) \log u_k}{\log(u_{j'} / u_{l'})} .
+  $$ {#eq-imp-cc}
+  When $x_{j'} / x_{l'}$ is multiplied by $1 + \rho$ along the line,
+  $\hat y_j / \hat y_l$ is multiplied by exactly $(1 + \rho)^\theta$: a rise of
+  $1\%$ of $x_{j'} / x_{l'}$ gives a rise of about $\theta\%$ of
+  $\hat y_j / \hat y_l$.
+
+In @eq-imp-cc, $\log u$ can replace $\clr(u)$ because the rows of $\hat B$ sum
+to zero. The key property of these measures is that **they are constant**: they
+do not depend on $h$, nor on the observation, nor on the scaling of $u$
+(replacing $u$ by $\lambda \odot u$ leaves them unchanged). A single number
+summarizes the impact for the whole sample, which is not the case for the
+changes of the shares themselves (see below).
+
+The direction $u$ matters, and is set in the package by the argument `Xdir`:
+
+- a composition: $u$ is that composition;
+- the name of a part $m$: $u$ is the vertex direction $e_m$. Then
+  $\log(u_{j'} / u_{l'})$ is non-zero only for pairs that contain $m$, and
+  @eq-imp-cc reduces to $\hat B_{jm} - \hat B_{lm}$ for $j' = m$;
+- `NULL` (the default): for each pair $(j', l')$, the direction
+  $e_{j'} \ominus e_{l'}$, which multiplies $x_{j'}$ by $e$ and divides $x_{l'}$
+  by $e$ before closure. Then @eq-imp-sc
+  $= \tfrac12 \big( \clr(\hat b)_{j'} - \clr(\hat b)_{l'} \big)$ and @eq-imp-cc
+  $= \tfrac12 (\hat B_{jj'} - \hat B_{lj'} - \hat B_{jl'} + \hat B_{ll'})$.
+
+The measure @eq-imp-cs, and @eq-imp-cc along a vertex direction, are differences
+of clr coefficients between two parts of the response. The intervals of
+@eq-var-diff therefore apply to them directly.
+
+### Changes of the shares: first order and exact
+
+Ratios are constant along the line, but shares are not. Differentiating
+@eq-path-g at $h = 0$ (see @sec-app-eta) gives the rate of change of the log of
+each fitted share,
+$$
+    \eta \defeq \frac{\diff}{\diff h} \log \hat y(h) \Big|_{h=0}
+    = (I_d - 1_d \hat y_0^\top) \, g ,
+$$ {#eq-eta}
+and the first-order approximation
+$$
+    \hat y_j(h) \approx \hat y_{0j} (1 + h \eta_j) ,
+    \qquad j = 1, \ldots, d .
+$$ {#eq-first-order}
+Since $\hat y_0^\top \eta = 0$, the approximate shares still sum to one. In the
+same way, on the explanatory side, $x_k(h) \approx x_{0k}(1 + h \rho_k)$ with
+$\rho_k = \log u_k - x_0^\top \log u$. For a scalar response, there is nothing
+to approximate: $\hat y(h) = \hat y_0 + h \clr(\hat b)^\top \clr(u)$ exactly.
+
+Unlike the share-ratio impacts, $\eta$ depends on the observation through
+$\hat y_0$. The approximation @eq-first-order is good for small steps only: for
+a large $h$ it can even give negative shares, while the exact path of @tbl-path
+always stays in the simplex. @sec-examples compares the two.
+
+### Elasticities and semi-elasticities
+
+@morais2021 interpret the effect of an explanatory variable on each share
+through elasticities and semi-elasticities. In the notation above, they are the
+first-order rates along a vertex direction $e_m$, or per unit of a scalar
+variable:
+
+- scalar response, compositional explanatory variable: the semi-elasticities
+  $\diff \hat y / \diff h = \clr(\hat b)_m$ along $e_m$, for $m = 1, \ldots, l$;
+  they sum to zero;
+- compositional response, scalar explanatory variable: the semi-elasticities
+  $\eta = (I_d - 1_d \hat y_0^\top) \clr(\hat\gamma)$;
+- compositional response and explanatory variable: the $d \times l$ matrix of
+  elasticities
+  $$
+      E \defeq (I_d - 1_d \hat y_0^\top) \, \hat B ,
+  $$
+  whose column $m$ is $\eta$ along $e_m$. For any direction $u$,
+  $\eta = E \clr(u)$.
+
+The two last cases depend on the observation through $\hat y_0$. The package
+returns $E^\top$, with one row per part of the explanatory variable.
 
 # The package `CoDaImpact`
 
@@ -83,7 +508,7 @@ library(ggplot2)
 
 <!-- rice_yields, car_market, election; tinytest suite. -->
 
-# Detailed examples
+# Detailed examples {#sec-examples}
 
 ## Scalar on composition: rice yields
 
@@ -123,13 +548,122 @@ No generative AI tool was used in the preparation of this article.
 
 # Derivations {.appendix}
 
-## Covariance of the clr coefficients
+## Covariance of the clr coefficients {#sec-app-cov}
 
-<!-- Derivation of Var[vec B_clr] = Omega_y ⊗ Omega_x. -->
+We prove @prp-clr-cov for a compositional response and a compositional
+explanatory variable $X$ with $l$ parts; the scalar cases follow by replacing
+$F_x$ or $K_y$ by $1$. We use the notation of the model in coordinates,
+$Y^* = \mathbf{X} \Theta + E$, and assume that $\mathbf{X}$ has full column
+rank.
 
-## First-order variation of the response
+**Step 1: covariance in coordinates.** The OLS estimate is
+$\hat\Theta = C \mathbf{X}^\top Y^*$, so
+$\hat\Theta - \Theta = C \mathbf{X}^\top E$. The rows of $E$ are independent
+with covariance $\Sigma$, so for rows $r, r'$ of $\Theta$ and columns $a, a'$,
+$$
+    \cov(\hat\Theta_{ra}, \hat\Theta_{r'a'})
+    = \sum_{i=1}^n (C \mathbf{X}^\top)_{ri} (C \mathbf{X}^\top)_{r'i} \, \Sigma_{aa'}
+    = (C \mathbf{X}^\top \mathbf{X} C)_{rr'} \Sigma_{aa'}
+    = C_{rr'} \Sigma_{aa'} .
+$$
+The rows of $\Theta$ for the coordinates of $X$ hold $B^{*\top}$. Hence, for
+coordinates $a, a'$ of the response and $s, s'$ of $X$,
+$$
+    \cov(\hat B^*_{as}, \hat B^*_{a's'}) = \Sigma_{aa'} (C_x)_{ss'} .
+$$
 
-<!-- Derivation of eta = (I_d - 1_d y0^T) g. -->
+**Step 2: back to clr.** By @eq-clr-coef,
+$\hat B_{kj} = \sum_{a, s} (K_y)_{ka} \hat B^*_{as} (F_x)_{sj}$. The covariance
+is bilinear, so
+$$
+    \cov(\hat B_{kj}, \hat B_{k'j'})
+    = \sum_{a, a', s, s'} (K_y)_{ka} (K_y)_{k'a'} \Sigma_{aa'} \, (F_x)_{sj} (F_x)_{s'j'} (C_x)_{ss'}
+    = (K_y \Sigma K_y^\top)_{kk'} (F_x^\top C_x F_x)_{jj'} ,
+$$
+which is @prp-clr-cov.
+
+**Step 3: invariance to the choice of coordinates.** For any pair $(F, K)$ of
+@eq-FK, $F K = I$ (because $x^* = F K x^*$ for all $x^*$), $K F = G$, and
+$F 1 = 0$, $1^\top K = 0$, so that $F G = F$ and $G K = K$. Let $(F', K')$ be
+another pair for the same simplex. The new coordinates are
+$x^{*\prime} = F' \clr(x) = T x^*$ with $T \defeq F' K$, which is invertible
+with inverse $F K'$.
+
+- *Coefficients.* Changing the coordinates of the response by $T_y$ and those of
+  $X$ by $T_x$ changes the OLS estimate to
+  $\hat B^{*\prime} = T_y \hat B^* T_x^{-1}$. Then
+  $K_y' \hat B^{*\prime} F_x' = K_y' F_y' K_y \hat B^* F_x K_x' F_x' = G_d K_y \hat B^* F_x G_l = \hat B$.
+- *Response factor.* The error covariance becomes
+  $\Sigma' = T_y \Sigma T_y^\top$, and
+  $K_y' \Sigma' K_y'^\top = G_d K_y \Sigma K_y^\top G_d = K_y \Sigma K_y^\top$.
+  With $\Sigma = F_y \Omega_y F_y^\top$, this common value is
+  $G_d \Omega_y G_d = \Omega_y$, the clr covariance of the errors.
+- *Explanatory factor.* The regressor matrix becomes
+  $\mathbf{X}' = \mathbf{X} M$, where $M$ is block diagonal with $T_x^\top$ in
+  the block of $X$ and identities elsewhere. Then $C' = M^{-1} C M^{-\top}$ and
+  $C_x' = T_x^{-\top} C_x T_x^{-1}$, so
+  $F_x'^\top C_x' F_x' = (T_x^{-1} F_x')^\top C_x (T_x^{-1} F_x')$, and
+  $T_x^{-1} F_x' = F_x K_x' F_x' = F_x G_l = F_x$. Hence $\Omega_x$ is
+  unchanged.
+
+**Step 4: exact intervals.** Under normal errors, $\hat\Theta$ is normal, and
+$(n - p) \hat\Sigma = \hat E^\top \hat E$ follows a Wishart distribution with
+$n - p$ degrees of freedom and scale $\Sigma$, independent of $\hat\Theta$
+[@mardia1979]. For $w = K_y^\top e^{(k)}$, with $e^{(k)}$ the $k$-th canonical
+vector of $\bR^d$, $(\hat\Omega_y)_{kk} = w^\top \hat\Sigma w$, and
+$(n - p) \, w^\top \hat\Sigma w / w^\top \Sigma w \sim \chi^2_{n-p}$. Since
+$\hat B_{kj}$ is normal with mean $B_{kj}$ and variance
+$(\Omega_y)_{kk} (\Omega_x)_{jj}$, and $\Omega_x$ depends on $\mathbf{X}$ only,
+$$
+    \frac{\hat B_{kj} - B_{kj}}{\sqrt{(\hat\Omega_y)_{kk} (\Omega_x)_{jj}}} \sim t_{n-p} ,
+$$
+which gives @eq-ci-clr. The same argument with
+$w = K_y^\top (e^{(k)} - e^{(r)})$ gives the intervals for the differences
+@eq-var-diff.
+
+## First-order variation of the response {#sec-app-eta}
+
+Let $c(h) \defeq \clr \hat y(h) = \clr \hat y_0 + h g$, as in @eq-path-g. Since
+$\hat y(h) = \cC(\exp c(h))$, each part satisfies
+$$
+    \log \hat y_j(h) = c_j(h) - \log \sum_{k=1}^d \exp c_k(h) .
+$$
+
+**First derivative.** Differentiating, and using
+$\exp c_k(h) / \sum_{k'} \exp c_{k'}(h) = \hat y_k(h)$,
+$$
+    \frac{\diff}{\diff h} \log \hat y_j(h) = g_j - \sum_{k=1}^d \hat y_k(h) \, g_k
+    = g_j - \hat y(h)^\top g .
+$$
+At $h = 0$, this is
+$\eta = g - 1_d \hat y_0^\top g = (I_d - 1_d \hat y_0^\top) g$, which is
+@eq-eta. Since $\hat y_0^\top 1_d = 1$,
+$\hat y_0^\top \eta = \hat y_0^\top g - \hat y_0^\top g = 0$. A first-order
+expansion of $\log \hat y_j(h)$, then of the exponential, gives @eq-first-order.
+
+The same computation applies to the explanatory variable, with $x_0$ in place of
+$\hat y_0$ and $g = \clr(u)$: then $\rho = (I_l - 1_l x_0^\top) \clr(u)$, and
+since $\clr(u) = \log u - c \, 1_l$ for some constant $c$,
+$\rho_k = \log u_k - x_0^\top \log u$. With $g = \hat B \clr(e_m)$, the vector
+$\clr(e_m)$ is the $m$-th canonical vector minus $\frac1l 1_l$, and the rows of
+$\hat B$ sum to zero, so $g = \hat B e^{(m)}$ is the $m$-th column of $\hat B$,
+and $\eta$ is the $m$-th column of $E$.
+
+**Accuracy of the first-order approximation.** Differentiating once more,
+$$
+    \frac{\diff^2}{\diff h^2} \log \hat y_j(h)
+    = -\sum_{k=1}^d \hat y_k(h) \big( g_k - \hat y(h)^\top g \big)^2 ,
+$$
+minus the variance of the entries of $g$ weighted by the shares $\hat y(h)$. It
+is the same for every part $j$, and by Popoviciu's inequality it is at most
+$(\max_k g_k - \min_k g_k)^2 / 4$ in absolute value. By Taylor's theorem, for
+every $j$ and $h$,
+$$
+    \big| \log \hat y_j(h) - \log \hat y_{0j} - h \eta_j \big|
+    \le \frac{h^2}{8} \big( \max_k g_k - \min_k g_k \big)^2 .
+$$
+The approximation of the log-shares is therefore accurate when $h$ times the
+spread of the entries of $g$ is small, and deteriorates quadratically otherwise.
 
 # Session information {.appendix .unnumbered}
 
