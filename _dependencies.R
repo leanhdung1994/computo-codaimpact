@@ -7,3 +7,6 @@
 # Computo extension) to render R plots with native SVG transparency
 # support.
 library(svglite)
+library(CoDaImpact)
+library(compositions)
+library(ggplot2)
