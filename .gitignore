@@ -72,3 +72,20 @@ cache/
 .DS_Store
 .claude/
 # <<< computorg base <<<
+
+# Ignore directories
+build/
+books/
+.claude
+.quarto/
+.vscode
+
+
+# Ignore file extensions
+*.synctex.gz
+/.quarto/
+**/*.quarto_ipynb
+*.7z
+*.shp
+*_cache
+*_files
