@@ -4,36 +4,28 @@ project:
     - main.qmd
     - README.qmd
 
-title: "Template for contribution to Computo"
-subtitle: "Example dedicated to `R` users"
+title: "CoDaImpact: interpreting compositional regression models in R"
 author:
-  - name: Jane Doe
+  - name: Anh-Dung Le
     corresponding: true
-    email: janedoe@nowhere.moon
-    url: https://janedoe.someplace.themoon.org
-    orcid: 0000-0000-0000-0000
+    email: leanhdung1994@gmail.com
+    orcid: 0009-0005-9335-3597
     affiliations:
-      - name: Name of Affiliation one
-        department: Statistics
-        url: https://someplace.themoon.org
-  - name: John Doe
-    email: johndoe@nowhere.moon
-    url: https://johndoe.someplace.themoon.org
-    orcid: 0000-0000-0000-0000
+      - name: Toulouse School of Economics
+        url: https://www.tse-fr.eu
+  - name: Christine Thomas-Agnan
+    email: christine.thomas@tse-fr.eu
     affiliations:
-      - name: Name of Affiliation two
-        department: Computer Science
-        url: https://someplace.themoon.org
+      - name: Toulouse School of Economics
+        url: https://www.tse-fr.eu
 date: last-modified
 date-modified: last-modified
 abstract: >+
-  Template for preparing a submission to Computo, using the [quarto journal extension](https://github.com/computorg/computo-quarto-extension), the knitr kernel (R user) and [renv](https://rstudio.github.io/renv/articles/renv.html) to set up the dependencies.
-  
-  For a detailed, step-by-step guide on preparing your article, setting up the continuous integration and submitting it to Computo, please consult the [guidelines for authors](https://computo-journal.org/site/guidelines-authors.html).
-keywords: [key1, key2, key3]
+  Regression models with compositional variables are fitted in log-ratio coordinates, which makes their coefficients hard to read. The R package `CoDaImpact` turns a fitted log-ratio model into quantities that can be interpreted directly: clr coefficients with confidence intervals, predicted scenarios along straight lines in the simplex, elasticities, and pairwise share-ratio impacts. We present the geometry and the formulas behind each function, derive the covariance of the clr coefficients, compare first-order and exact variations, and illustrate the package on three data sets covering the scalar-on-composition, composition-on-scalar and composition-on-composition models.
+keywords: [compositional data, log-ratio regression, R package]
 bibliography: references.bib
-github-user: computorg
-repo: "template-computo-R"
+github-user: leanhdung1994
+repo: "computo-codaimpact"
 status: "submitted"
 citation:
   type: article-journal
