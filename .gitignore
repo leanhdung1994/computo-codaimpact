@@ -79,6 +79,7 @@ books/
 .claude
 .quarto/
 .vscode
+dev/
 
 
 # Ignore file extensions
