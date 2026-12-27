@@ -38,4 +38,5 @@ citation:
 license: CC-BY-4.0
 format:
   computo-html: default
-  computo-pdf: default
+  computo-pdf:
+    include-in-header: macros.tex

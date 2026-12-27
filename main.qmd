@@ -2,6 +2,7 @@
 code-fold: true
 ---
 
+::: {.content-visible when-format="html"}
 ::: {.hidden}
 $$
     \newcommand{\bR}{\mathbb{R}}
@@ -20,6 +21,7 @@ $$
     \newcommand{\diff}{\mathrm{d}}
     \newcommand{\defeq}{\mathrel{:=}}
 $$
+:::
 :::
 
 ```{r}
@@ -481,49 +483,592 @@ returns $E^\top$, with one row per part of the explanatory variable.
 
 # The package `CoDaImpact`
 
-<!-- Install chunk from the tag v0.2.0; table linking each function to its
-     formula in Section 2; one paragraph on what 0.2.0 changes. -->
+`CoDaImpact` works on top of the package `compositions`, whose functions `ilr()`
+and `alr()` define the log-ratio coordinates in a model formula. Version 0.1.0
+is on CRAN. This article uses version 0.2.0, available from GitHub:
+
+```{r}
+#| label: install
+#| eval: false
+#| code-fold: false
+
+remotes::install_github("leanhdung1994/CoDaImpact@v0.2.0")
+```
+
+<!-- Cite compositions and the data sources once they are in references.bib. -->
+
+@tbl-functions links each function to the formula of @sec-impacts or of the
+section on inference that it computes.
+
+  | Function                    | Computes                                                     |
+  | --------------------------  | ------------------------------------------------------------ |
+  | `lmCoDa()`, `ToSimplex()`   | the fit in coordinates and the clr coefficients @eq-clr-coef |
+  | `confint()`                 | the intervals @eq-ci-clr, and @eq-var-diff with `y_ref`      |
+  | `CoDa_path()`, `CoDa_seq()` | points on the straight line @eq-line                         |
+  | `VariationScenario()`       | the exact fitted response of @tbl-path                       |
+  | `VariationTable()`          | the first-order variation @eq-eta, @eq-first-order           |
+  | `Elasticities()`            | the elasticities and semi-elasticities, the matrix $E$       |
+  | `Impacts()`                 | the share-ratio impacts @eq-imp-sc, @eq-imp-cs, @eq-imp-cc   |
+  | `ShareRatioElasticities()`  | the share-ratio elasticities @eq-imp-cc, and their plot      |
+
+  : The main functions of `CoDaImpact` and the formulas they compute.
+    {#tbl-functions}
+
+To show each function, we fit one model on the `election` data, the most general
+case: the vote shares of the left, the right and the extreme right in the 95
+French departments, explained by the age composition of the population and the
+share of asset owners.
+
+```{r}
+#| label: fit-election
+#| code-fold: false
+
+model_election <- lmCoDa(
+  ilr(cbind(left, right, extreme_right)) ~
+    ilr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
+  data = election
+)
+age_var <- "cbind(Age_1839, Age_4064, Age_65plus)"
+```
 
 ## Fitting a model and changing space
 
-<!-- lmCoDa(), ToSimplex(), coef/fitted/predict/residuals with space =. -->
+`lmCoDa(formula, data, ...)` calls `lm()` on the log-ratio coordinates, then
+`ToSimplex()`, which turns the `lm` object into an object of class `lmCoDa`.
+`ToSimplex()` can also be applied directly to a model fitted with `lm()`. It
+stores, for each variable, the pair $(F, K)$ of @eq-FK, the clr coefficients and
+their covariance.
+
+The methods `coef()`, `fitted()`, `predict()` and `residuals()` work as for
+`lm`, with an extra argument `space`: `NULL` (the default) gives the results in
+coordinates, `"clr"` in clr, and `"simplex"` as compositions. With
+`space = "clr"`, `coef()` returns $\hat B^\top$: one row per part of the
+explanatory variable and one column per part of the response.
+
+```{r}
+#| label: coef-clr
+#| code-fold: false
+
+coef(model_election, space = "clr")
+```
+
+Whatever the coordinates in the formula, these clr coefficients are the same
+(@sec-examples checks this). The other functions name a variable by the argument
+`Xvar`: for a compositional variable, it is the text inside `ilr()` or `alr()`
+in the formula, here `age_var`; for a scalar variable, its name.
 
 ## Straight lines in the simplex
 
-<!-- CoDa_seq(), CoDa_path(). -->
+Two functions compute points on the straight line @eq-line, closed to one:
+
+- `CoDa_path(comp_direc, comp_from, step_size = .01, n_steps = 100)` starts from
+  `comp_from` and takes `n_steps` steps of size `step_size` in the direction
+  `comp_direc`;
+- `CoDa_seq(comp_from, comp_to, n_steps = 100)` goes from `comp_from` to
+  `comp_to`.
+
+With `add_opposite = TRUE`, both also go the other way.
+
+```{r}
+#| label: coda-seq
+#| code-fold: false
+
+CoDa_seq(comp_from = c(.3, .4, .3), comp_to = c(.2, .3, .5), n_steps = 3)
+```
 
 ## Confidence intervals
 
-<!-- confint() with and without y_ref. -->
+`confint(object, parm, level = .95, y_ref = NULL)` gives the intervals
+@eq-ci-clr for the clr coefficients of the variable `parm`, which has no
+default. The result has one row per pair of a response part `Y` and an
+explanatory part `X`, with the estimate, its standard deviation and the bounds.
+
+```{r}
+#| label: confint
+#| code-fold: false
+
+confint(model_election, parm = age_var)
+```
+
+With `y_ref`, a part of the response, it gives instead the intervals
+@eq-var-diff for the differences $\hat B_{kj} - \hat B_{y_{\text{ref}}, j}$. The
+rows of the reference part are then zero.
+
+```{r}
+#| label: confint-yref
+#| code-fold: false
+
+confint(model_election, parm = age_var, y_ref = "left")
+```
 
 ## Scenarios and first-order variations
 
-<!-- VariationScenario(), VariationTable(). -->
+Both functions move the variable `Xvar` of the observation `obs` (by default the
+first one) along a direction `Xdir`, set as in @sec-impacts: a composition, or
+the name of a part for a vertex direction. With `normalize_Xdir = TRUE` (the
+default), the direction is scaled to norm one.
+
+`VariationScenario(object, Xvar, Xdir, obs = 1, inc_size = .1, n_steps = 100)`
+returns the exact fitted response of @tbl-path for $h$ = `inc_size` times
+$-$`n_steps`, …, `n_steps`. The result has two matrix columns, `Y` and `X`.
+
+```{r}
+#| label: scenario
+#| code-fold: false
+
+VariationScenario(
+  model_election,
+  Xvar = age_var,
+  Xdir = "Age_65plus",
+  n_steps = 3
+)
+```
+
+`VariationTable(object, Xvar, Xdir, obs = 1, inc_size = .1)` gives the
+first-order variation @eq-first-order for one step of size $h$ = `inc_size`: the
+initial and new shares, $\eta$ (row "Elasticity"), and the variation in percent
+and in percentage points. With `inc_rate`, the step is chosen so that the part
+named in `Xdir` changes by this rate. With `Ytotal`, the variation is also given
+in units of the response.
+
+```{r}
+#| label: variation-table
+#| code-fold: false
+
+VariationTable(model_election, Xvar = age_var, Xdir = "Age_65plus")
+```
+
+The row "Elasticity" is $\eta$ along the direction scaled to norm one. It
+matches the elasticities below only with `normalize_Xdir = FALSE`.
 
 ## Elasticities and share-ratio impacts
 
-<!-- Elasticities(), Impacts(), ShareRatioElasticities() and its plot. -->
+`Elasticities(object, Xvar, obs = 1)` returns the elasticities or
+semi-elasticities at the observation `obs`. For two compositions, it is
+$E^\top$: one row per part of the explanatory variable.
+
+```{r}
+#| label: elasticities
+#| code-fold: false
+
+Elasticities(model_election, Xvar = age_var)
+```
+
+`Impacts(object, Xvar, Xdir = NULL)` returns the share-ratio impacts @eq-imp-sc,
+@eq-imp-cs or @eq-imp-cc, depending on the model, in the column `FI`. The
+columns `Yj` and `Yl` give the pair of response parts, and `Xj` and `Xl` the
+pair of explanatory parts.
+
+```{r}
+#| label: impacts
+#| code-fold: false
+
+head(Impacts(model_election, Xvar = age_var))
+```
+
+`ShareRatioElasticities(object, Xvar, Xdir = NULL)` returns the same values in a
+column `SRE`, for two compositions only. Its `plot()` method, with arguments
+`n_bins`, `width` and `max_size`, draws all the elasticities in one figure, as
+in @dargel2024csda; @sec-examples shows it.
+
+With the default `Xdir = NULL`, each pair $(j', l')$ uses its own direction
+$e_{j'} \ominus e_{l'}$. When `Xdir` names a part $m$, the pairs that do not
+contain $m$ have $\log(u_{j'} / u_{l'}) = 0$, and the package returns `Inf` or
+`-Inf` for them. These rows should be dropped.
 
 ## Data sets and tests
 
-<!-- rice_yields, car_market, election; tinytest suite. -->
+The package comes with three data sets, one per type of model, used in
+@sec-examples:
+
+- `rice_yields`: the rice yield, the precipitation and the composition of low,
+  medium and high temperatures, for 63 Vietnamese provinces from 1987 to 2016;
+- `car_market`: the monthly shares of five car segments in France from 2003 to
+  2015, with the GDP, the household expenditure, the price of diesel and the
+  scrapping subsidy;
+- `election`: the vote shares of the 2015 French departmental elections, with
+  the age and education compositions and other rates of the 95 departments.
+
+Each R file of the package has a file of tests in `inst/tinytest`, run with the
+package `tinytest`.
+
+## What changes in version 0.2.0
+
+Version 0.2.0 renames the former `Impacts()` to `Elasticities()`, and the new
+`Impacts()` computes the share-ratio impacts of @dargel2024csda.
+`ShareRatioElasticities()` gets a `plot()` method. It also fixes four bugs of
+version 0.1.0: the clr covariances, and so the intervals of `confint()`, were
+wrong for alr coordinates; `VariationTable()` was wrong for a scalar response;
+`normalize_Xdir` had no effect in `VariationScenario()`; and a named `Xdir` was
+matched to the parts by position instead of by name. Finally, all functions
+check their inputs, and `CoDa_seq()` and `CoDa_path()` return compositions
+closed to one.
 
 # Detailed examples {#sec-examples}
 
+This section reads the results of one model of each type. The models are kept
+simple on purpose: they illustrate the interpretation, not a full analysis of
+the data. Every number in the text is computed by the code.
+
+```{r}
+#| label: inline-format
+#| include: false
+
+# Format a number for the text, with a fixed number of decimals
+num <- function(x, digits = 2) {
+  formatC(x, format = "f", digits = digits)
+}
+```
+
 ## Scalar on composition: rice yields
 
-<!-- lmCoDa(YIELD ~ PRECIPITATION + ilr(TEMPERATURES)), clr coefficients,
-     Impacts() (29), Elasticities(), scenario towards HIGH, VariationTable(). -->
+The data `rice_yields` cover the 63 provinces of Vietnam from 1987 to 2016. We
+explain the rice yield `YIELD` (in tons per hectare) by the precipitation and by
+the composition `TEMPERATURES`: the shares of days in the year whose maximal
+temperature is low (below 25.1°C), medium (25.1 to 35.4°C) or high (above
+35.4°C).
+
+```{r}
+#| label: rice-fit
+#| code-fold: false
+
+model_rice <- lmCoDa(
+  YIELD ~ PRECIPITATION + ilr(TEMPERATURES),
+  data = rice_yields
+)
+coef(model_rice, space = "clr")
+confint(model_rice, parm = "TEMPERATURES")
+```
+
+The clr coefficients $\clr(\hat b)$ of the three temperature classes sum to
+zero, so only their contrasts matter. More high-temperature days at the expense
+of the other classes lower the yield: the interval for `HIGH` lies below zero.
+The temperatures explain little of the variation of the yield, though
+($R^2 = `r num(summary(model_rice)$r.squared, 3)`$), which is expected without
+province or year effects.
+
+The share-ratio impacts @eq-imp-sc give one number per pair of classes, here
+with the default directions $e_{j'} \ominus e_{l'}$:
+
+```{r}
+#| label: rice-impacts
+#| code-fold: false
+
+impacts_rice <- Impacts(model_rice, Xvar = "TEMPERATURES")
+impacts_rice
+```
+
+```{r}
+#| label: rice-theta
+
+# Impact of the ratio HIGH / MEDIUM on the yield
+theta_rice <- with(impacts_rice, FI[Xj == "HIGH" & Xl == "MEDIUM"])
+```
+
+For the pair HIGH/MEDIUM, $\theta = `r num(theta_rice, 4)`$: when the ratio of
+high to medium days doubles, the fitted yield changes by
+$\theta \log 2 = `r num(theta_rice * log(2), 4)`$ tons per hectare, in every
+province and every year.
+
+For a scalar response, the path of the fitted response is exactly linear in $h$
+(@tbl-path). The scenario towards the vertex `HIGH`, for the first observation
+(`r rice_yields$PROVINCE[1]`, `r rice_yields$YEAR[1]`), shows constant steps of
+the yield while the shares of the temperature classes move:
+
+```{r}
+#| label: rice-scenario
+#| code-fold: false
+
+VariationScenario(
+  model_rice,
+  Xvar = "TEMPERATURES",
+  Xdir = "HIGH",
+  inc_size = .5,
+  n_steps = 2
+)
+VariationTable(model_rice, Xvar = "TEMPERATURES", Xdir = "HIGH")
+```
+
+`VariationTable()` therefore gives the exact change, and its semi-elasticity is
+$\clr(\hat b)_{\text{HIGH}}$ divided by the norm of $\clr(e_{\text{HIGH}})$,
+because the direction is scaled to norm one. In this observation the share of
+low days is $3 \cdot 10^{-7}$: it is a zero replaced by a small constant before
+taking logs, a point we come back to in the conclusion.
 
 ## Composition on scalar: the car market
 
-<!-- ilr(cbind(SEG_A, ..., SEG_E)) ~ log(GAS_PRICE) + ..., Impacts() (32),
-     semi-elasticities, scenario. -->
+The data `car_market` give the monthly shares of the five segments of the French
+car market, from the smallest cars (A) to the largest (E), from 2003 to 2015. We
+explain them by the household expenditure, the GDP, the log of the diesel price
+and a dummy for the months with a scrapping subsidy.
+
+```{r}
+#| label: car-fit
+#| code-fold: false
+
+model_car <- lmCoDa(
+  ilr(cbind(SEG_A, SEG_B, SEG_C, SEG_D, SEG_E)) ~
+    HOUSEHOLD_EXPENDITURE + GDP + log(GAS_PRICE) + SCRAPPING_SUBSIDY,
+  data = car_market
+)
+impacts_car <- Impacts(model_car, Xvar = "log(GAS_PRICE)")
+subset(impacts_car, Yl == "SEG_A")
+confint(model_car, parm = "log(GAS_PRICE)", y_ref = "SEG_A")
+```
+
+```{r}
+#| label: car-theta
+
+# Impact of the log diesel price on the ratio SEG_E / SEG_A, and its interval
+theta_car <- with(impacts_car, FI[Yj == "SEG_E" & Yl == "SEG_A"])
+ci_car <- confint(model_car, parm = "log(GAS_PRICE)", y_ref = "SEG_A")
+ci_car_E <- unlist(ci_car[ci_car$Y == "SEG_E", c("2.5 %", "97.5 %")])
+```
+
+By @eq-imp-cs, the impacts are differences of clr coefficients, so they equal
+the differences given by `confint()` with `y_ref = "SEG_A"`, which come with
+their intervals. For the ratio SEG_E/SEG_A, $\theta = `r num(theta_car)`$, with
+the interval $[`r num(ci_car_E[1])`, `r num(ci_car_E[2])`]$. Since the variable
+is the log of the price, a rise of $10\%$ of the diesel price multiplies the
+fitted ratio SEG_E/SEG_A by exactly $1.1^\theta = `r num(1.1^theta_car, 3)`$, in
+every month.
+
+The semi-elasticities of @sec-impacts, in contrast, depend on the month through
+$\hat y_0$:
+
+```{r}
+#| label: car-elasticities
+#| code-fold: false
+
+Elasticities(model_car, Xvar = "log(GAS_PRICE)", obs = 1)
+Elasticities(model_car, Xvar = "log(GAS_PRICE)", obs = nrow(car_market))
+```
+
+Because the variable is a log, they are elasticities with respect to the price:
+a rise of $1\%$ of the price changes the share of segment A by about
+$`r num(Elasticities(model_car, "log(GAS_PRICE)", obs = 1)[1, "SEG_A"])`\%$ in
+the first month, but by about
+$`r num(Elasticities(model_car, "log(GAS_PRICE)", obs = nrow(car_market))[1, "SEG_A"])`\%$
+in the last one. @fig-car-scenario shows the exact path of the five shares in
+the last month, when the price moves around its observed value.
+
+```{r}
+#| label: fig-car-scenario
+#| fig-cap: "Fitted segment shares in the last month of the data, when the
+#|   diesel price moves around its observed value (dotted line). The ratios
+#|   between shares change by constant factors; the shares themselves do not."
+
+# Exact scenario along the log price, for the last month
+last_month <- nrow(car_market)
+scenario_car <- VariationScenario(
+  model_car,
+  Xvar = "log(GAS_PRICE)",
+  obs = last_month,
+  inc_size = .01,
+  n_steps = 40
+)
+
+# One row per (price, segment) for ggplot
+segment_shares <- scenario_car$Y
+car_long <- data.frame(
+  gas_price = rep(exp(scenario_car$X), times = ncol(segment_shares)),
+  segment = rep(colnames(segment_shares), each = nrow(segment_shares)),
+  share = as.vector(segment_shares)
+)
+
+series_colors <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
+ggplot(car_long, aes(gas_price, share, colour = segment)) +
+  geom_vline(
+    xintercept = car_market$GAS_PRICE[last_month],
+    linetype = "dotted",
+    colour = "#666666"
+  ) +
+  geom_line(linewidth = .8) +
+  scale_colour_manual(values = series_colors) +
+  labs(
+    x = "Diesel price (including VAT)",
+    y = "Fitted share",
+    colour = "Segment"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
 
 ## Composition on composition: French elections
 
-<!-- ilr(vote) ~ ilr(age) + asset_owner_rate, ShareRatioElasticities() and plot,
-     confint() with and without y_ref, ilr/alr invariance, first order vs exact. -->
+We come back to `model_election` of the previous section: the vote shares of the
+left, the right and the extreme right in the 95 French departments in 2015,
+explained by the age composition and the share of asset owners.
+
+The share-ratio elasticities @eq-imp-cc form a table with one value for each
+pair of parties and each pair of age groups. @fig-sre draws them all.
+
+```{r}
+#| label: fig-sre
+#| fig-cap: "Share-ratio elasticities of the vote shares with respect to the
+#|   age composition. Each symbol is one pair of parties (column) and one pair
+#|   of age groups (row); its size and color give the value."
+
+sre_election <- ShareRatioElasticities(model_election, Xvar = age_var)
+plot(sre_election, n_bins = 5)
+```
+
+```{r}
+#| label: sre-max
+
+# Largest share-ratio elasticity
+sre_max <- sre_election[which.max(sre_election$SRE), ]
+```
+
+The largest value is `r num(sre_max$SRE)`, for the ratio
+`r sre_max$Yj`/`r sre_max$Yl` with respect to the ratio
+`r sre_max$Xj`/`r sre_max$Xl`: when the second ratio rises by $1\%$, the first
+rises by about `r num(sre_max$SRE)`$\%$. Swapping the two parties, or the two
+age groups, only changes the sign, which explains the symmetry of @fig-sre.
+
+Are such values significant? Along a vertex direction $e_m$, @eq-imp-cc is the
+difference $\hat B_{jm} - \hat B_{lm}$, and `confint()` with `y_ref` gives its
+interval:
+
+```{r}
+#| label: election-confint
+#| code-fold: false
+
+ci_election <- confint(model_election, parm = age_var, y_ref = "left")
+subset(ci_election, X == "Age_65plus")
+```
+
+With 95 departments, the intervals are wide and both contain zero: the age
+composition alone does not separate the parties significantly in this model.
+
+The clr coefficients and their intervals do not depend on the coordinates chosen
+in the formula (@sec-app-cov). We check it by refitting the model with alr
+coordinates for the age, and then for the vote:
+
+```{r}
+#| label: election-invariance
+#| code-fold: false
+
+model_alr_age <- lmCoDa(
+  ilr(cbind(left, right, extreme_right)) ~
+    alr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
+  data = election
+)
+model_alr_vote <- lmCoDa(
+  alr(cbind(left, right, extreme_right)) ~
+    ilr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
+  data = election
+)
+
+# Same clr coefficients and same intervals for the three fits
+c(
+  coef_alr_age = isTRUE(all.equal(
+    coef(model_election, space = "clr"),
+    coef(model_alr_age, space = "clr")
+  )),
+  coef_alr_vote = isTRUE(all.equal(
+    coef(model_election, space = "clr"),
+    coef(model_alr_vote, space = "clr")
+  )),
+  ci_alr_age = isTRUE(all.equal(
+    confint(model_election, parm = age_var),
+    confint(model_alr_age, parm = age_var)
+  )),
+  ci_alr_vote = isTRUE(all.equal(
+    confint(model_election, parm = age_var),
+    confint(model_alr_vote, parm = age_var)
+  ))
+)
+```
+
+Finally, @fig-first-order compares the exact path of the vote shares
+(`VariationScenario()`) with the first-order approximation @eq-first-order
+(`VariationTable()`), for the first department, when the age composition moves
+towards the vertex `Age_65plus`.
+
+```{r}
+#| label: first-order-data
+
+# Exact path for h from -3 to 3, along the 65+ vertex scaled to norm one
+step_size <- .05
+n_steps <- 60
+h <- step_size * (-n_steps:n_steps)
+scenario_election <- VariationScenario(
+  model_election,
+  Xvar = age_var,
+  Xdir = "Age_65plus",
+  inc_size = step_size,
+  n_steps = n_steps
+)
+vote_exact <- scenario_election$Y
+age_exact <- scenario_election$X
+
+# First order: y0 * (1 + h * eta), with eta from VariationTable()
+eta <- unlist(VariationTable(
+  model_election,
+  Xvar = age_var,
+  Xdir = "Age_65plus"
+)["Elasticity", ])
+y0 <- vote_exact[h == 0, ]
+vote_first <- sapply(
+  names(y0),
+  function(party) y0[party] * (1 + h * eta[party])
+)
+
+# Row of the path closest to a given step h
+row_at <- function(step) {
+  which.min(abs(h - step))
+}
+```
+
+```{r}
+#| label: fig-first-order
+#| fig-cap: "Fitted vote shares of the first department when the age
+#|   composition moves along the 65+ vertex: exact path (solid) and first-order
+#|   approximation (dashed)."
+
+# One row per (h, party, method) for ggplot
+parties <- colnames(vote_exact)
+first_order_long <- data.frame(
+  h = rep(h, times = 2 * length(parties)),
+  party = factor(
+    rep(rep(parties, each = length(h)), times = 2),
+    levels = parties
+  ),
+  method = rep(c("exact", "first order"), each = length(h) * length(parties)),
+  share = c(as.vector(vote_exact), as.vector(vote_first))
+)
+labels_at_end <- subset(first_order_long, h == max(h) & method == "exact")
+
+ggplot(first_order_long, aes(h, share, colour = party, linetype = method)) +
+  geom_hline(yintercept = 0, colour = "#666666") +
+  geom_line(linewidth = .8) +
+  geom_text(
+    data = labels_at_end,
+    aes(label = party),
+    colour = "#191919",
+    hjust = -.1,
+    show.legend = FALSE
+  ) +
+  scale_colour_manual(values = series_colors[1:3], guide = "none") +
+  scale_x_continuous(breaks = -3:3, expand = expansion(mult = c(.02, .25))) +
+  labs(
+    x = "Step h along the 65+ vertex",
+    y = "Fitted vote share",
+    linetype = NULL
+  ) +
+  theme_minimal() +
+  theme(legend.position = "top")
+```
+
+At $h = 1$, the share of the 65+ group goes from
+`r num(age_exact[row_at(0), "Age_65plus"])` to
+`r num(age_exact[row_at(1), "Age_65plus"])`, and the two curves are still close.
+They then drift apart: at $h = 3$, the first-order share of the extreme right is
+`r num(vote_first[row_at(3), "extreme_right"], 3)`, a negative share, while the
+exact share is `r num(vote_exact[row_at(3), "extreme_right"], 3)`. The
+first-order table is a good summary for small changes only; for large ones,
+`VariationScenario()` gives the exact answer.
 
 # Conclusion and limitations
 
