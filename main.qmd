@@ -3,9 +3,11 @@ code-fold: true
 ---
 
 ::: {.content-visible when-format="html"}
-::: {.hidden}
+::::: {.hidden}
 $$
     \newcommand{\bR}{\mathbb{R}}
+    \newcommand{\bH}{\mathbb{H}}
+    \newcommand{\bN}{\mathbb{N}}
     \newcommand{\cS}{\mathcal{S}}
     \newcommand{\cA}{\mathcal{A}}
     \newcommand{\cC}{\mathcal{C}}
@@ -21,7 +23,7 @@ $$
     \newcommand{\diff}{\mathrm{d}}
     \newcommand{\defeq}{\mathrel{:=}}
 $$
-:::
+:::::
 :::
 
 ```{r}
@@ -36,10 +38,63 @@ library(ggplot2)
 
 # Introduction
 
-<!-- Why compositional regressions are hard to read; what CoDaImpact adds on top
-     of compositions; contributions; version 0.2.0 lives on the fork. -->
+Many quantities in practice are observed as parts of a whole. A household splits
+its budget between food, housing and transport; voters split between parties; a
+rock sample splits into minerals. In such cases, the total is often of little
+interest, and what matters is how it is divided. They are vectors of positive
+numbers that sum to one, called *compositions data/variables* (or just
+*compositions* for short) [@aitchison1986; @pawlowsky2015]. Their defining
+feature is that their entries are positive and linearly dependent. As such,
+applying linear regression naively on compositions would be problematic.
+Compositions with $d$ parts live in the *simplex*, the set of vectors of $d$
+positive numbers that sum to one. The standard approach applies a log-ratio
+transformation, such as the ilr or the alr, which maps the simplex one-to-one
+onto ordinary vectors of $d - 1$ real numbers, called coordinates. An ordinary
+linear model is then fitted in this coordinate space
+[@aitchison1986; @egozcue2003; @pawlowsky2015]. In R, the package `compositions`
+provides the coordinates and the tools to fit these models
+[@vandenboogaart2008; @vandenboogaart2013].
 
-# Statistical background
+Once the model is fitted, the user wants to know how the response changes when
+an explanatory variable changes. Take the shares of the day spent sleeping,
+sitting and being physically active, used to explain the body mass index (BMI).
+We are interested in the question: how does the BMI change if the share of
+activity goes up by two percentage points? A problem naturally arises: the
+shares sum to one, so the two points must be taken from sleep, from sitting, or
+from both, and the answer depends on how they are split between the two.
+@morais2021 and @dargel2024csda tackle this by asking a more informative
+question: "what if the ratio of activity to sitting goes up by $10\%$?".
+
+The fitted model does not answer this question directly: its coefficients live
+in the coordinate space, while the question is about shares, in the simplex. The
+R package `CoDaImpact` brings the fitted model back to the simplex and computes
+the answer. Version 0.1.0 is on CRAN. This article presents version 0.2.0,
+available on GitHub, which corrects some errors of 0.1.0 and adds the
+share-ratio impacts.
+
+The article contributes in four aspects:
+
+- It gives one geometric reading for the three types of models (scalar on
+  composition, composition on scalar, and composition on composition): every
+  interpretation follows the fitted response along a straight line
+  $x \oplus h \odot u$ of the simplex.
+- It gives a self-contained derivation of the covariance of the clr
+  coefficients, valid for both ilr and alr coordinates, on which the intervals
+  of @dargel2024csda rest.
+- It compares the exact variation of the response along a line with its
+  first-order approximation, and bounds the error of the approximation.
+- It describes the corrected and tested implementation of version 0.2.0 and
+  shows it on three real data sets.
+
+@sec-background recalls the geometry of the simplex, the regression models with
+their inference, and the interpretation of impacts. @sec-package presents the
+functions of `CoDaImpact` and links each one to its formula. @sec-examples works
+through three examples: rice yields, the French car market, and French
+departmental elections. @sec-conclusion discusses the limitations of the
+package. The appendix contains the derivations of the covariance of the clr
+coefficients (@sec-app-cov) and of the first-order variation (@sec-app-eta).
+
+# Statistical background {#sec-background}
 
 ## Geometry of the simplex
 
@@ -52,93 +107,98 @@ $G_d \defeq I_d - \tfrac{1}{d} 1_{d \times d}$.
 
 ### The simplex as a vector space
 
-A composition with $d$ parts is a vector of positive shares that sum to one,
-such as the shares of the age groups 18–39, 40–64 and 65+ in the population of a
-department ($d = 3$). The set of such vectors is the simplex
+For an integer $d \ge 2$, the $(d - 1)$-dimensional simplex is defined as
 $$
-    \cS^d \defeq \Big\{ x \in \bR^d : x_1, \ldots, x_d > 0, \ \sum_{i=1}^d x_i = 1 \Big\} ,
+    \cS^d \defeq \Big\{ x \in \bR^d : x_1, \ldots, x_d > 0, \ \sum_{i=1}^d x_i = 1 \Big\} .
 $$
-and the closure $\cC(x) \defeq x / \sum_{i=1}^d x_i$ maps any vector of positive
-numbers to $\cS^d$. Only the ratios between the parts carry information:
-$\cC(x) = \cC(c\,x)$ for every $c > 0$.
 
-The simplex has its own addition and scalar multiplication. For $x, y \in \cS^d$
-and $\lambda \in \bR$, the perturbation and the powering are
+The closure $\cC(x) \defeq x / \sum_{i=1}^d x_i$ maps any vector of positive
+numbers to $\cS^d$. Only the ratios between the parts carry information:
+$\cC(x) = \cC(c\,x)$ for every $c > 0$. The simplex has its own addition and
+scalar multiplication. For $x, y \in \cS^d$ and $\lambda \in \bR$, the
+perturbation and the powering are
 $$
-    x \oplus y \defeq \cC(x_1 y_1, \ldots, x_d y_d) ,
-    \qquad
-    \lambda \odot x \defeq \cC(x_1^\lambda, \ldots, x_d^\lambda) .
+    \begin{aligned}
+      x \oplus y      & \defeq \cC(x_1 y_1, \ldots, x_d y_d) ,         \\
+      \lambda \odot x & \defeq \cC(x_1^\lambda, \ldots, x_d^\lambda) .
+    \end{aligned}
 $$
+
 With these two operations, $\cS^d$ is a vector space of dimension $d - 1$. Its
 neutral element is the balanced composition $\cC(1, \ldots, 1)$, and the
-opposite of $x$ is $\ominus x \defeq \cC(1/x_1, \ldots, 1/x_d)$. Perturbing the
-age shares by $\cC(1, 1, 2)$, for instance, doubles the share of the 65+ group
-relative to each of the two other groups, and leaves the ratio between these two
-groups unchanged.
+opposite of $x$ is $\ominus x \defeq \cC(1/x_1, \ldots, 1/x_d)$.
 
-### Log-ratio coordinates
+### Log-ratio transformation
 
 The centered log-ratio transformation of $x \in \cS^d$ is
 $$
     \clr(x) \defeq \log \frac{x}{g(x)} = G_d \log x ,
 $$ {#eq-clr}
 where $g(x) = (x_1 \cdots x_d)^{1/d}$ is the geometric mean of the parts. The
-entries of $\clr(x)$ sum to zero, and $\clr$ is a one-to-one map from $\cS^d$
-onto the hyperplane $\{v \in \bR^d : 1_d^\top v = 0\}$, with inverse
-$v \mapsto \cC(\exp v)$. It turns the operations of the simplex into the usual
-ones: $\clr(x \oplus y) = \clr(x) + \clr(y)$ and
+entries of $\clr(x)$ sum to zero. Notice that $\clr$ is an isomorphism from
+$\cS^d$ onto the hyperplane $\bH \defeq \{v \in \bR^d : 1_d^\top v = 0\}$, with
+inverse $v \mapsto \cC(\exp v)$. In particular,
+$\clr(x \oplus y) = \clr(x) + \clr(y)$ and
 $\clr(\lambda \odot x) = \lambda \clr(x)$. The Aitchison inner product and norm
-are
+on $\cS^d$ are defined as
 $$
-    \langle x, y \rangle_A \defeq \clr(x)^\top \clr(y) ,
-    \qquad
-    \| x \|_A \defeq \sqrt{\langle x, x \rangle_A} .
+    \begin{aligned}
+      \langle x, y \rangle_A & \defeq \clr(x)^\top \clr(y) ,          \\
+      \| x \|_A              & \defeq \sqrt{\langle x, x \rangle_A} .
+    \end{aligned}
 $$
 
-The vector $\clr(x)$ has $d$ entries for $d - 1$ degrees of freedom, so
-regressions use coordinates with $d - 1$ entries instead. Two choices are
-common.
+Then $\clr$ is indeed an isometry. The vector $\clr(x)$ has $d$ entries for
+$d - 1$ degrees of freedom, so regressions use coordinates with $d - 1$ entries
+instead. Two choices are common.
 
-- **Isometric log-ratio (ilr) coordinates** [@egozcue2003]. A contrast matrix is
-  a $d \times (d - 1)$ matrix $V$ whose columns are the clr transforms of an
-  orthonormal basis of $\cS^d$. It satisfies
+- **Additive log-ratio (alr) transformation** [@aitchison1986]. With the last
+  part as reference,
   $$
-      V^\top V = I_{d-1} , \qquad V V^\top = G_d , \qquad V^\top 1_d = 0_{d-1} ,
+      \alr_d (x) \defeq \Big( \log \frac{x_1}{x_d} , \ldots , \log \frac{x_{d-1}}{x_d} \Big) .
   $$
-  and the ilr coordinates of $x$ are
-  $\ilr_V(x) \defeq V^\top \log x = V^\top \clr(x)$, with
-  $\clr(x) = V \ilr_V(x)$. The map $\ilr_V$ is an isometry from
-  $(\cS^d, \langle\cdot,\cdot\rangle_A)$ onto $\bR^{d-1}$ with the usual inner
-  product.
 
-- **Additive log-ratio (alr) coordinates** [@aitchison1986]. With the last part
-  as reference,
-  $\alr_d(x) \defeq \big( \log(x_1/x_d), \ldots, \log(x_{d-1}/x_d) \big)^\top$.
   Let
   $$
-      F_d \defeq \begin{bmatrix}
-                   I_{d-1} & -1_{d-1}
-                 \end{bmatrix},
-      \qquad K_d \defeq \begin{bmatrix}
-                          I_{d-1} - \tfrac{1}{d} 1_{(d-1) \times (d-1)} \\
-                          -\tfrac{1}{d} 1_{d-1}^\top
-                        \end{bmatrix},
+      \begin{aligned}
+        F_d & \defeq \begin{bmatrix}
+                       I_{d-1} & -1_{d-1}
+                     \end{bmatrix}, \\
+        K_d & \defeq \begin{bmatrix}
+                       I_{d-1} - \tfrac{1}{d} 1_{(d-1) \times (d-1)} \\
+                       -\tfrac{1}{d} 1_{d-1}^\top
+                     \end{bmatrix} .
+      \end{aligned}
   $$
-  of sizes $(d - 1) \times d$ and $d \times (d - 1)$. Then
-  $\alr_d(x) = F_d \clr(x)$ and $\clr(x) = K_d \alr_d(x)$. A different reference
-  part amounts to permuting the parts first. Unlike $\ilr_V$, the map $\alr_d$
-  is not an isometry.
 
-Both cases fit one pattern, which is the one `CoDaImpact` stores for every
-compositional variable of a model: a pair of matrices $(F, K)$, of sizes
-$(d - 1) \times d$ and $d \times (d - 1)$, such that the coordinates
+  Then $F_d$ and $K_d$ are matrices of sizes $(d - 1) \times d$ and
+  $d \times (d - 1)$ respectively. Also, $\alr_d(x) = F_d \clr(x)$ and
+  $\clr(x) = K_d \alr_d(x)$.
+
+- **Isometric log-ratio (ilr) transformation** [@egozcue2003]. A contrast matrix
+  is a $d \times (d - 1)$ matrix $V$ whose columns are the clr transforms of an
+  orthonormal basis of $\cS^d$. It satisfies
+  $V^\top V = I_{d-1}, V V^\top = G_d, V^\top 1_d = 0_{d-1}$. The ilr
+  transformation of $x$ is then defined as
+  $$
+      \ilr_V(x) \defeq V^\top \log x .
+  $$
+
+  Then $\ilr_V(x) = V^\top \clr(x)$ and $\clr(x) = V \ilr_V(x)$. Also, $\ilr_V$
+  is an isometry from $(\cS^d, \langle\cdot,\cdot\rangle_A)$.
+
+Both of these transformations fit one pattern, which is the one `CoDaImpact`
+stores for every compositional variable of a model: a pair of matrices $(F, K)$,
+of sizes $(d - 1) \times d$ and $d \times (d - 1)$, such that the coordinates
 $x^* \in \bR^{d-1}$ of $x$ satisfy
 $$
     x^* = F \clr(x) , \qquad \clr(x) = K x^* .
 $$ {#eq-FK}
+
 For ilr coordinates $(F, K) = (V^\top, V)$, and for alr coordinates
 $(F, K) = (F_d, K_d)$. In both cases $K F = G_d$, the matrix that maps any
-vector of $\bR^d$ to its centered version. Throughout, a star marks coordinates.
+vector of $\bR^d$ to its centered version. Throughout the paper, a star marks
+coordinates.
 
 ### Linear maps
 
@@ -147,17 +207,19 @@ simplices and the real line. Their general form is known [@pawlowsky2015]:
 
 - every linear map from $\cS^l$ to $\cS^d$ is of the form
   $x \mapsto A \boxdot x \defeq \cC(\exp(A \log x))$, for a unique $d \times l$
-  matrix $A$ whose rows and columns sum to zero, and
+  matrix $A$ whose rows and columns sum to zero. In particular,
   $$
       \clr(A \boxdot x) = A \clr(x) ;
   $$ {#eq-boxdot}
+
 - every linear map from $\cS^d$ to $\bR$ is of the form
   $x \mapsto \langle b, x \rangle_A = \clr(b)^\top \clr(x)$ for a unique
   $b \in \cS^d$;
+
 - every linear map from $\bR$ to $\cS^d$ is of the form
   $\lambda \mapsto \lambda \odot \beta$ for a unique $\beta \in \cS^d$.
 
-In coordinates, the zero-sum matrix $A$ corresponds to the
+**TO BE REVISED** In coordinates, the zero-sum matrix $A$ gives rise to the
 $(d - 1) \times (l - 1)$ matrix $A^* = F_d A K_l$, where $(F_d, K_d)$ and
 $(F_l, K_l)$ are the pairs of @eq-FK for $\cS^d$ and $\cS^l$; conversely
 $A = K_d A^* F_l$.
@@ -179,26 +241,24 @@ $$
 Two facts about these lines drive the interpretation of every model in this
 article.
 
-- **Ratios change exactly and uniformly.** For any two parts $j$ and $l$,
+- **Ratios change.** For any two parts $j$ and $l$,
   $$
-      \frac{x_j(h)}{x_l(h)} = \frac{x_j}{x_l} \Big( \frac{u_j}{u_l} \Big)^h ,
+      \frac{x_j(h)}{x_l(h)} = \frac{x_j}{x_l} \Big( \frac{u_j}{u_l} \Big)^h .
   $$
-  so moving along the line multiplies the ratio $x_j/x_l$ by the same factor
-  $(u_j/u_l)^h$ whatever the starting point $x$.
 
-- **Shares change only approximately, and in a way that depends on the start.**
-  Differentiating $\log x_j(h)$ at $h = 0$ gives, for a small step $h$,
+- **Shares change.** Differentiating $\log x_j(h)$ at $h = 0$ gives, for a small
+  step $h$,
   $$
-      x_j(h) \approx x_j \Big( 1 + h \big( \log u_j - x^\top \log u \big) \Big) ,
+      x_j(h) \approx x_j \Big( 1 + h \big( \log u_j - x^\top \log u \big) \Big) .
   $$
-  where the term $x^\top \log u$ depends on all the shares of the starting
-  point.
 
 A useful family of directions are the vertex directions
 $e_m \defeq \cC(1, \ldots, 1, e, 1, \ldots, 1)$, with $e = \exp(1)$ in position
 $m$. Along $e_m$, the ratio of part $m$ to any other part is multiplied by
 $e^h$, the ratios between the other parts do not change, and $x_m(h) \to 1$ as
 $h \to +\infty$.
+
+**DONE HERE**
 
 ## Regression models and inference
 
@@ -481,11 +541,12 @@ variable:
 The two last cases depend on the observation through $\hat y_0$. The package
 returns $E^\top$, with one row per part of the explanatory variable.
 
-# The package `CoDaImpact`
+# The package `CoDaImpact` {#sec-package}
 
-`CoDaImpact` works on top of the package `compositions`, whose functions `ilr()`
-and `alr()` define the log-ratio coordinates in a model formula. Version 0.1.0
-is on CRAN. This article uses version 0.2.0, available from GitHub:
+`CoDaImpact` works on top of the package `compositions`
+[@vandenboogaart2008; @vandenboogaart2013], whose functions `ilr()` and `alr()`
+define the log-ratio coordinates in a model formula. Version 0.1.0 is on CRAN.
+This article uses version 0.2.0, available from GitHub:
 
 ```{r}
 #| label: install
@@ -495,7 +556,7 @@ is on CRAN. This article uses version 0.2.0, available from GitHub:
 remotes::install_github("leanhdung1994/CoDaImpact@v0.2.0")
 ```
 
-<!-- Cite compositions and the data sources once they are in references.bib. -->
+<!-- Cite the data sources once they are in references.bib. -->
 
 @tbl-functions links each function to the formula of @sec-impacts or of the
 section on inference that it computes.
@@ -743,9 +804,9 @@ confint(model_rice, parm = "TEMPERATURES")
 The clr coefficients $\clr(\hat b)$ of the three temperature classes sum to
 zero, so only their contrasts matter. More high-temperature days at the expense
 of the other classes lower the yield: the interval for `HIGH` lies below zero.
-The temperatures explain little of the variation of the yield, though
-($R^2 = `r num(summary(model_rice)$r.squared, 3)`$), which is expected without
-province or year effects.
+The temperatures explain little of the variation of the yield, though (R^2 =
+`r num(summary(model_rice)$r.squared, 3)`), which is expected without province
+or year effects.
 
 The share-ratio impacts @eq-imp-sc give one number per pair of classes, here
 with the default directions $e_{j'} \ominus e_{l'}$:
@@ -1070,9 +1131,38 @@ exact share is `r num(vote_exact[row_at(3), "extreme_right"], 3)`. The
 first-order table is a good summary for small changes only; for large ones,
 `VariationScenario()` gives the exact answer.
 
-# Conclusion and limitations
+# Conclusion and limitations {#sec-conclusion}
 
-<!-- Zeros, lm/OLS only, weights, scalar-scalar case, obs in confint(). -->
+`CoDaImpact` turns a linear model fitted on log-ratio coordinates into
+statements about shares. All its interpretations follow the fitted response
+along a straight line $x \oplus h \odot u$ of the simplex. Along such a line,
+the share-ratio impacts are constant: they are the same for every step and every
+observation. The changes in the shares themselves are not: they depend on the
+observation, and the first-order table describes them well only for small steps,
+as the election example shows. The clr coefficients and their confidence
+intervals do not depend on the choice of ilr or alr coordinates.
+
+The package has the following limitations.
+
+- **Zeros.** The log-ratio coordinates need positive shares, so zeros must be
+  replaced by a small positive value before the fit, as in the `rice_yields`
+  data. The results can depend on that value.
+- **Only `lm()` and ordinary least squares.** Other estimators, such as
+  generalized linear models or robust and penalized fits, are not supported.
+- **Weights.** A model fitted with weights can be passed to `ToSimplex()`, but
+  weights have no clear interpretation in this setting.
+- **Scalar on scalar.** When the response and the explanatory variable are both
+  scalar, the model is an ordinary regression with a constant marginal effect,
+  and the package does not treat this case.
+- **Intervals at one observation.** `confint()` has an argument `obs` for
+  intervals of the elasticities at one observation, but it is not yet
+  implemented.
+- **Vertex directions in `Impacts()`.** With a vertex `Xdir`, the pairs of parts
+  that do not contain the vertex give infinite values, which the user must drop
+  (@sec-package).
+
+Natural extensions are intervals for the elasticities at one observation, the
+support of other estimators, and a treatment of zeros within the package.
 
 # Use of generative AI {.unnumbered}
 

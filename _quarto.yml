@@ -22,7 +22,7 @@ date: last-modified
 date-modified: last-modified
 abstract: >+
   Regression models with compositional variables are fitted in log-ratio coordinates, which makes their coefficients hard to read. The R package `CoDaImpact` turns a fitted log-ratio model into quantities that can be interpreted directly: clr coefficients with confidence intervals, predicted scenarios along straight lines in the simplex, elasticities, and pairwise share-ratio impacts. We present the geometry and the formulas behind each function, derive the covariance of the clr coefficients, compare first-order and exact variations, and illustrate the package on three data sets covering the scalar-on-composition, composition-on-scalar and composition-on-composition models.
-keywords: [compositional data, log-ratio regression, R package]
+keywords: [compositional data regression, pairwise share ratio, impact measures]
 bibliography: references.bib
 github-user: leanhdung1994
 repo: "computo-codaimpact"
