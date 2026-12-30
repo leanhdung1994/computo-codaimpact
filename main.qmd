@@ -46,6 +46,7 @@ numbers that sum to one, called *compositions data/variables* (or just
 *compositions* for short) [@aitchison1986; @pawlowsky2015]. Their defining
 feature is that their entries are positive and linearly dependent. As such,
 applying linear regression naively on compositions would be problematic.
+
 Compositions with $d$ parts live in the *simplex*, the set of vectors of $d$
 positive numbers that sum to one. The standard approach applies a log-ratio
 transformation, such as the ilr or the alr, which maps the simplex one-to-one
@@ -65,6 +66,7 @@ from both, and the answer depends on how they are split between the two.
 @morais2021 and @dargel2024csda tackle this by asking a more informative
 question: "what if the ratio of activity to sitting goes up by $10\%$?".
 
+::: {.callout-important title="To be revised"}
 The fitted model does not answer this question directly: its coefficients live
 in the coordinate space, while the question is about shares, in the simplex. The
 R package `CoDaImpact` brings the fitted model back to the simplex and computes
@@ -85,6 +87,7 @@ The article contributes in four aspects:
   first-order approximation, and bounds the error of the approximation.
 - It describes the corrected and tested implementation of version 0.2.0 and
   shows it on three real data sets.
+:::
 
 @sec-background recalls the geometry of the simplex, the regression models with
 their inference, and the interpretation of impacts. @sec-package presents the
@@ -99,24 +102,24 @@ coefficients (@sec-app-cov) and of the first-order variation (@sec-app-eta).
 ## Geometry of the simplex
 
 This section recalls the geometry of the simplex introduced by @aitchison1986
-and developed by @egozcue2003 and @pawlowsky2015. Vectors are columns, and
-$\log$ and $\exp$ act on vectors and matrices entry by entry. We write $I_d$ for
-the $d \times d$ identity matrix, $1_d$ and $0_d$ for the vectors of $d$ ones
-and $d$ zeros, $1_{d \times d}$ for the $d \times d$ matrix of ones, and
+and developed further by @egozcue2003 and @pawlowsky2015. Vectors are columns,
+and $\log$ and $\exp$ act on vectors and matrices entry by entry. We write $I_d$
+for the $d \times d$ identity matrix, $1_d$ and $0_d$ for the vectors of $d$
+ones and $d$ zeros, $1_{d \times d}$ for the $d \times d$ matrix of ones, and
 $G_d \defeq I_d - \tfrac{1}{d} 1_{d \times d}$.
 
 ### The simplex as a vector space
 
-For an integer $d \ge 2$, the $(d - 1)$-dimensional simplex is defined as
+For an integer $d \ge 2$, the $(d - 1)$-dimensional *simplex* is defined as
 $$
     \cS^d \defeq \Big\{ x \in \bR^d : x_1, \ldots, x_d > 0, \ \sum_{i=1}^d x_i = 1 \Big\} .
 $$
 
-The closure $\cC(x) \defeq x / \sum_{i=1}^d x_i$ maps any vector of positive
+The closure $\cC(x) \defeq x / \sum_{i=1}^d x_i$ maps any vector of $d$ positive
 numbers to $\cS^d$. Only the ratios between the parts carry information:
 $\cC(x) = \cC(c\,x)$ for every $c > 0$. The simplex has its own addition and
 scalar multiplication. For $x, y \in \cS^d$ and $\lambda \in \bR$, the
-perturbation and the powering are
+*perturbation* and the *powering* are defined as
 $$
     \begin{aligned}
       x \oplus y      & \defeq \cC(x_1 y_1, \ldots, x_d y_d) ,         \\
@@ -136,11 +139,12 @@ $$
 $$ {#eq-clr}
 where $g(x) = (x_1 \cdots x_d)^{1/d}$ is the geometric mean of the parts. The
 entries of $\clr(x)$ sum to zero. Notice that $\clr$ is an isomorphism from
-$\cS^d$ onto the hyperplane $\bH \defeq \{v \in \bR^d : 1_d^\top v = 0\}$, with
-inverse $v \mapsto \cC(\exp v)$. In particular,
-$\clr(x \oplus y) = \clr(x) + \clr(y)$ and
-$\clr(\lambda \odot x) = \lambda \clr(x)$. The Aitchison inner product and norm
-on $\cS^d$ are defined as
+$\cS^d$ onto the hyperplane $\bH \defeq \{v \in \bR^d : 1_d^\top v = 0\}$. The
+inverse of $\clr \colon \cS^d \to \bH$ is given by $v \mapsto \cC(\exp v)$. In
+particular, $\clr(x \oplus y) = \clr(x) + \clr(y)$ and
+$\clr(\lambda \odot x) = \lambda \clr(x)$.
+
+The Aitchison inner product and norm on $\cS^d$ are defined as
 $$
     \begin{aligned}
       \langle x, y \rangle_A & \defeq \clr(x)^\top \clr(y) ,          \\
@@ -178,51 +182,50 @@ instead. Two choices are common.
 - **Isometric log-ratio (ilr) transformation** [@egozcue2003]. A contrast matrix
   is a $d \times (d - 1)$ matrix $V$ whose columns are the clr transforms of an
   orthonormal basis of $\cS^d$. It satisfies
-  $V^\top V = I_{d-1}, V V^\top = G_d, V^\top 1_d = 0_{d-1}$. The ilr
+  $V^\top V = I_{d-1}, V V^\top = G_d$ and $V^\top 1_d = 0_{d-1}$. The ilr
   transformation of $x$ is then defined as
   $$
       \ilr_V(x) \defeq V^\top \log x .
   $$
 
-  Then $\ilr_V(x) = V^\top \clr(x)$ and $\clr(x) = V \ilr_V(x)$. Also, $\ilr_V$
-  is an isometry from $(\cS^d, \langle\cdot,\cdot\rangle_A)$.
+  Then we have the properties $\ilr_V(x) = V^\top \clr(x)$ and
+  $\clr(x) = V \ilr_V(x)$. Also, $\ilr_V \colon \cS^d \to \bR^{d-1}$ is an
+  isometry.
 
 Both of these transformations fit one pattern, which is the one `CoDaImpact`
 stores for every compositional variable of a model: a pair of matrices $(F, K)$,
-of sizes $(d - 1) \times d$ and $d \times (d - 1)$, such that the coordinates
-$x^* \in \bR^{d-1}$ of $x$ satisfy
+of sizes $(d - 1) \times d$ and $d \times (d - 1)$ respectively, such that the
+coordinates $x^* \in \bR^{d-1}$ of $x$ satisfy
 $$
     x^* = F \clr(x) , \qquad \clr(x) = K x^* .
 $$ {#eq-FK}
 
-For ilr coordinates $(F, K) = (V^\top, V)$, and for alr coordinates
-$(F, K) = (F_d, K_d)$. In both cases $K F = G_d$, the matrix that maps any
-vector of $\bR^d$ to its centered version. Throughout the paper, a star marks
-coordinates.
+$F$ takes a variable from clr to its coordinates, and $K$ brings it back. They
+are $(F, K) = (V^\top, V)$ for for ilr coordinates, and $(F, K) = (F_d, K_d)$
+for alr coordinates. In both cases $K F = G_d$, the matrix that maps any vector
+of $\bR^d$ to its centered version.
+
+Throughout the paper, we denote by $x^* \in \bR^{d-1}$ the coordinate of
+$x \in \bR^d$ by a log-ratio transformation (either alr or ilr).
 
 ### Linear maps
 
 The regression models of the next section are built from linear maps between
 simplices and the real line. Their general form is known [@pawlowsky2015]:
 
-- every linear map from $\cS^l$ to $\cS^d$ is of the form
+- Every linear map from $\cS^l$ to $\cS^d$ is of the form
   $x \mapsto A \boxdot x \defeq \cC(\exp(A \log x))$, for a unique $d \times l$
-  matrix $A$ whose rows and columns sum to zero. In particular,
+  matrix $A$ whose each row and each column sum to zero. In particular,
   $$
       \clr(A \boxdot x) = A \clr(x) ;
   $$ {#eq-boxdot}
 
-- every linear map from $\cS^d$ to $\bR$ is of the form
+- Every linear map from $\cS^d$ to $\bR$ is of the form
   $x \mapsto \langle b, x \rangle_A = \clr(b)^\top \clr(x)$ for a unique
   $b \in \cS^d$;
 
-- every linear map from $\bR$ to $\cS^d$ is of the form
+- Every linear map from $\bR$ to $\cS^d$ is of the form
   $\lambda \mapsto \lambda \odot \beta$ for a unique $\beta \in \cS^d$.
-
-**TO BE REVISED** In coordinates, the zero-sum matrix $A$ gives rise to the
-$(d - 1) \times (l - 1)$ matrix $A^* = F_d A K_l$, where $(F_d, K_d)$ and
-$(F_l, K_l)$ are the pairs of @eq-FK for $\cS^d$ and $\cS^l$; conversely
-$A = K_d A^* F_l$.
 
 ### Straight lines
 
@@ -233,11 +236,13 @@ $$
     \clr x(h) = \clr x + h \clr u ,
     \qquad h \in \bR .
 $$ {#eq-line}
+
 Part by part,
 $$
     x_j(h) = \frac{x_j u_j^h}{\sum_{k=1}^d x_k u_k^h} ,
     \qquad j = 1, \ldots, d .
 $$
+
 Two facts about these lines drive the interpretation of every model in this
 article.
 
@@ -246,11 +251,13 @@ article.
       \frac{x_j(h)}{x_l(h)} = \frac{x_j}{x_l} \Big( \frac{u_j}{u_l} \Big)^h .
   $$
 
-- **Shares change.** Differentiating $\log x_j(h)$ at $h = 0$ gives, for a small
-  step $h$,
+- **Parts change.** Differentiating $\log x_j(h)$ at $h = 0$ gives
   $$
-      x_j(h) \approx x_j \Big( 1 + h \big( \log u_j - x^\top \log u \big) \Big) .
+      \rho_j \defeq \frac{\diff}{\diff h} \log x_j (h) \Big |_{h=0}
+      = \log u_j - x^\top \log u .
   $$
+  Then we have an approximation $x_j(h) \approx x_j ( 1 + h \rho_j )$ for a
+  small step $h$.
 
 A useful family of directions are the vertex directions
 $e_m \defeq \cC(1, \ldots, 1, e, 1, \ldots, 1)$, with $e = \exp(1)$ in position
@@ -258,66 +265,127 @@ $m$. Along $e_m$, the ratio of part $m$ to any other part is multiplied by
 $e^h$, the ratios between the other parts do not change, and $x_m(h) \to 1$ as
 $h \to +\infty$.
 
-**DONE HERE**
-
 ## Regression models and inference
 
 ### Three models in the simplex
 
 Each observation $i = 1, \ldots, n$ has a response and an explanatory variable,
 and each can be a scalar or a composition. The linear maps of the previous
-section give one linear model for each case with at least one composition:
+section give one linear model for each case:
 
 - **scalar on composition**, with $Y_i \in \bR$ and $X_i \in \cS^l$:
   $$
       Y_i = a + \langle b, X_i \rangle_A + \eps_i ,
       \qquad a \in \bR , \ b \in \cS^l ;
   $$ {#eq-model-sc}
+
 - **composition on scalar**, with $Y_i \in \cS^d$ and $Z_i \in \bR$:
   $$
-      Y_i = \alpha \oplus Z_i \odot \gamma \oplus \eps_i ,
+      Y_i = \alpha \oplus (Z_i \odot \gamma) \oplus \eps_i ,
       \qquad \alpha, \gamma \in \cS^d ;
   $$ {#eq-model-cs}
+
 - **composition on composition**, with $Y_i \in \cS^d$ and $X_i \in \cS^l$:
   $$
-      Y_i = \alpha \oplus B \boxdot X_i \oplus \eps_i ,
+      Y_i = \alpha \oplus (B \boxdot X_i) \oplus \eps_i ,
       \qquad \alpha \in \cS^d ,
   $$ {#eq-model-cc}
-  where $B$ is a $d \times l$ matrix whose rows and columns sum to zero.
+  where $B$ is a $d \times l$ matrix whose each row and each column sum to zero.
 
 With several explanatory variables, their effects add up: by $+$ for a scalar
 response, and by $\oplus$ for a compositional one. For instance, a model for the
 vote shares of three political blocks ($d = 3$) in terms of the age shares
 ($l = 3$) and of a scalar rate $Z_i$ is
-$Y_i = \alpha \oplus Z_i \odot \gamma \oplus B \boxdot X_i \oplus \eps_i$.
+$Y_i = \alpha \oplus (Z_i \odot \gamma) \oplus (B \boxdot X_i) \oplus \eps_i$.
 
-For a scalar response, the errors $\eps_i$ are i.i.d. $\cN(0, \sigma^2)$. For a
-compositional response, they are i.i.d. random compositions whose clr transforms
-are centered normal vectors with a $d \times d$ covariance matrix $\Omega_y$
-[@pawlowsky2015]. Since $\clr(\eps_i)$ sums to zero, the rows and columns of
-$\Omega_y$ sum to zero, and $\Omega_y$ is singular.
+For a scalar response, the errors $\eps_i$ are i.i.d. centered normal vectors.
+For a compositional response, they are i.i.d. random compositions whose ilr (or
+equivalently alr/clr) coordinates are centered normal vectors [@pawlowsky2015].
 
-### Estimation in coordinates
+In the rest of this section, we work with the composition-on-composition model
+@eq-model-cc, the most interesting of the three. The two other models follow the
+same steps; we give them at the end of the next subsection.
 
-Taking the coordinates of @eq-FK on both sides turns each model into an ordinary
-multivariate linear model. For the composition-on-composition model, apply
-$\clr$ to @eq-model-cc, use @eq-boxdot, then multiply by $F_y$ and write
-$\clr(X_i) = K_x X_i^*$:
+### From the simplex to coordinates
+
+Each compositional variable of the model is used through its log-ratio
+coordinates: the response $Y_i \in \cS^d$ through $Y_i^* \in \bR^{d-1}$, and the
+explanatory variable $X_i \in \cS^l$ through $X_i^* \in \bR^{l-1}$. They can be
+ilr or alr, chosen separately for each variable. As in @eq-FK, each choice comes
+with a pair of matrices: $(F_y, K_y)$ for the response and $(F_x, K_x)$ for the
+explanatory variable, so that
+$$
+    Y_i^* = F_y \clr(Y_i) , \quad \clr(Y_i) = K_y Y_i^* ,
+    \qquad
+    X_i^* = F_x \clr(X_i) , \quad \clr(X_i) = K_x X_i^* .
+$$
+
+The matrices $F_y$ and $K_y$ have sizes $(d - 1) \times d$ and
+$d \times (d - 1)$. The matrices $F_x$ and $K_x$ have sizes $(l - 1) \times l$
+and $l \times (l - 1)$.
+
+The model @eq-model-cc is written with simplex operations $\oplus$ and
+$\boxdot$, so it cannot be fitted as it stands. Three steps turn it into an
+ordinary linear model, and then bring the estimates back.
+
+**Step 1: take clr.** Apply $\clr$ to both sides of @eq-model-cc. The clr turns
+$\oplus$ into $+$, and $\clr(B \boxdot X_i) = B \clr(X_i)$ by @eq-boxdot. Then
+@eq-model-cc becomes
+$$
+    \clr(Y_i) = \clr(\alpha) + B \clr(X_i) + \clr(\eps_i) .
+$$ {#eq-model-cc-2}
+
+This is a linear model between ordinary vectors. It still cannot be fitted by
+least squares: the $l$ entries of $\clr(X_i)$ sum to zero, so the regressors are
+collinear. Similarly, the $d$ entries of $\clr(Y_i)$ sum to zero.
+
+**Step 2: go to coordinates.** The log-ratio transformation removes this
+collinearity. Multiply both sides on the left of @eq-model-cc-2 by $F_y$, so
+that $F_y \clr(Y_i) = Y_i^*$, and replace $\clr(X_i)$ by $K_x X_i^*$:
 $$
     Y_i^* = \alpha^* + B^* X_i^* + \eps_i^* ,
-    \qquad B^* \defeq F_y B K_x ,
 $$
-where $\alpha^* = F_y \clr(\alpha)$ and $\eps_i^* = F_y \clr(\eps_i)$. The
-matrix $B^*$ has size $(d - 1) \times (l - 1)$, and the errors $\eps_i^*$ are
-i.i.d. $\cN(0_{d-1}, \Sigma)$ with $\Sigma = F_y \Omega_y F_y^\top$. In the same
-way, @eq-model-cs becomes $Y_i^* = \alpha^* + Z_i \gamma^* + \eps_i^*$ with
-$\gamma^* = F_y \clr(\gamma)$, and @eq-model-sc becomes
-$Y_i = a + b^{*\top} X_i^* + \eps_i$ with $b^* = K_x^\top \clr(b)$.
+where
+$$
+    \alpha^* \defeq F_y \clr(\alpha) , \quad
+    B^* \defeq F_y B K_x , \quad
+    \eps_i^* \defeq F_y \clr(\eps_i) .
+$$
 
-The parameters in coordinates are estimated by ordinary least squares, one
-equation per coordinate of the response, which is what `lm()` does with a matrix
-response. The estimates are then mapped back to clr form with the matrices $K$
-and $F$:
+This is an ordinary multivariate linear model: $d - 1$ responses, $l - 1$
+regressors, and i.i.d. normal errors. Throughout the paper, a hat marks an
+estimate, e.g., $\hat B^*$ is the OLS estimate of $B^*$, and $\hat B$ is the
+estimate of $B$ computed from $\hat B^*$ in step 3.
+
+**Step 3: come back to clr.** $\hat B^*$ is mapped back by
+$\hat B = K_y \hat B^* F_x$. This is because:
+$$
+    K_y B^* F_x = (K_y F_y) \, B \, (K_x F_x) = G_d \, B \, G_l = B .
+$$
+
+The first equality is the definition of $B^*$ and the second is $K F = G$ from
+@eq-FK. The last equality holds because $G$ subtracts the mean: $G_d B = B$
+since each column of $B$ sums to zero, and $B G_l = B$ since each row does. The
+matrix $\hat B$ has size $d \times l$: one row per part of the response and one
+column per part of the explanatory variable. `CoDaImpact` reports its transpose
+$\hat B^\top$, with one row per part of the explanatory variable.
+
+**The two other models:**
+
+- *Composition on scalar* @eq-model-cs. Step 1 gives
+  $\clr(Y_i) = \clr(\alpha) + Z_i \clr(\gamma) + \clr(\eps_i)$. Step 2 gives
+  $Y_i^* = \alpha^* + Z_i \gamma^* + \eps_i^*$ with
+  $\gamma^* \defeq F_y \clr(\gamma)$. Step 3 gives
+  $\clr(\hat\gamma) = K_y \hat\gamma^*$ because
+  $K_y \gamma^* = K_y F_y \clr(\gamma) = G_d \clr(\gamma) = \clr(\gamma)$.
+
+- *Scalar on composition* @eq-model-sc. Step 1 gives
+  $\langle b, X_i \rangle_A = \clr(b)^\top \clr(X_i)$. Step 2 replaces
+  $\clr(X_i)$ by $K_x X_i^*$, so $Y_i = a + b^{*\top} X_i^* + \eps_i$ with
+  $b^* \defeq K_x^\top \clr(b)$. Step 3 gives $\clr(\hat b) = F_x^\top \hat b^*$
+  because $F_x^\top b^* = (K_x F_x)^\top \clr(b) = G_l \clr(b) = \clr(b)$.
+
+In summary, the clr coefficients are estimated by
 $$
     \hat B = K_y \hat B^* F_x ,
     \qquad
@@ -325,17 +393,16 @@ $$
     \qquad
     \clr(\hat b) = F_x^\top \hat b^* .
 $$ {#eq-clr-coef}
-The matrix $\hat B$ has size $d \times l$: one row per part of the response and
-one column per part of the explanatory variable. `CoDaImpact` reports its
-transpose $\hat B^\top$, with one row per part of the explanatory variable.
 
-These clr coefficients do not depend on the choice of coordinates. Moving from
-one pair $(F, K)$ to another changes the coordinates by an invertible linear
-map, on the response and on the explanatory side; the OLS estimates in
-coordinates change by the same maps, and @eq-clr-coef undoes them. Fitting the
-model with ilr or with alr coordinates, on either side, therefore gives the same
-$\hat B$, $\clr(\hat\gamma)$ and $\clr(\hat b)$. The examples in @sec-examples
-check this numerically.
+Working with the clr coefficients is convenient: they involve neither a
+reference part, as alr coordinates do, nor a contrast matrix, as ilr coordinates
+do. Fitting the model with ilr or with alr coordinates, on either side, gives
+the same $\hat B$, $\clr(\hat\gamma)$ and $\clr(\hat b)$, because @eq-clr-coef
+undoes the choice of coordinates. All later computations, of impacts,
+elasticities and intervals, can therefore be written once, in clr. The examples
+in @sec-examples check this numerically.
+
+**DONE HERE**
 
 ### Inference for the clr coefficients
 
