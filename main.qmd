@@ -265,6 +265,15 @@ $m$. Along $e_m$, the ratio of part $m$ to any other part is multiplied by
 $e^h$, the ratios between the other parts do not change, and $x_m(h) \to 1$ as
 $h \to +\infty$.
 
+Combining two vertex directions gives, for two parts $j \neq l$, the direction
+$$
+    e_j \ominus e_l = \cC(1, \ldots, 1, e, 1, \ldots, 1, e^{-1}, 1, \ldots, 1) ,
+$$
+with $e$ in position $j$ and $e^{-1}$ in position $l$. After a unit step
+$h = 1$, the ratio $x_j / x_l$ is multiplied by $e^2$; for every part $m$ other
+than $j$ and $l$, the ratio $x_j / x_m$ is multiplied by $e$ and the ratio
+$x_l / x_m$ by $e^{-1}$; and the ratios between these other parts do not change.
+
 ## Regression models and inference
 
 ### Three models in the simplex
@@ -344,7 +353,7 @@ collinearity. Multiply both sides on the left of @eq-model-cc-2 by $F_y$, so
 that $F_y \clr(Y_i) = Y_i^*$, and replace $\clr(X_i)$ by $K_x X_i^*$:
 $$
     Y_i^* = \alpha^* + B^* X_i^* + \eps_i^* ,
-$$
+$$ {#eq-model-cc-3}
 where
 $$
     \alpha^* \defeq F_y \clr(\alpha) , \quad
@@ -396,73 +405,70 @@ $$ {#eq-clr-coef}
 
 Working with the clr coefficients is convenient: they involve neither a
 reference part, as alr coordinates do, nor a contrast matrix, as ilr coordinates
-do. Fitting the model with ilr or with alr coordinates, on either side, gives
-the same $\hat B$, $\clr(\hat\gamma)$ and $\clr(\hat b)$, because @eq-clr-coef
-undoes the choice of coordinates. All later computations, of impacts,
-elasticities and intervals, can therefore be written once, in clr. The examples
-in @sec-examples check this numerically.
-
-**DONE HERE**
+do. Fitting the model with ilr or with alr coordinates gives the same $\hat B$,
+$\clr(\hat\gamma)$ and $\clr(\hat b)$, because @eq-clr-coef undoes the choice of
+coordinates. All later computations, of impacts, elasticities and intervals, can
+therefore be written once, in clr. The examples in @sec-examples check this
+numerically.
 
 ### Inference for the clr coefficients
 
-Stack the $n$ observations of the model in coordinates as rows:
+Stack the $n$ observations of @eq-model-cc-3 as rows:
 $$
-    Y^* = \mathbf{X} \Theta + E ,
+    Y^* = \mathbf{X} \Theta + E, \qquad \mathbf{X} = \begin{bmatrix}
+                                                       1      & X_1^{*\top} \\
+                                                       \vdots & \vdots      \\
+                                                       1      & X_n^{*\top}
+                                                     \end{bmatrix},
+    \qquad \Theta = \begin{bmatrix}
+                      \alpha^{*\top} \\
+                      B^{*\top}
+                    \end{bmatrix} .
 $$
-where $Y^*$ is $n \times q$, with $q = d - 1$ for a compositional response and
-$q = 1$ for a scalar one; $\mathbf{X}$ is the $n \times p$ regressor matrix,
-with a column of ones and the scalar variables and coordinates of the
-compositional variables; $\Theta$ is the $p \times q$ matrix of parameters; and
-the rows of $E$ are i.i.d. $\cN(0_q, \Sigma)$. Let
-$C \defeq (\mathbf{X}^\top \mathbf{X})^{-1}$, and for a compositional
-explanatory variable $X$ with $l$ parts, let $C_x$ be the
-$(l - 1) \times (l - 1)$ block of $C$ for the coordinates of $X$. The OLS
-estimate of $\Sigma$ is $\hat\Sigma = \hat E^\top \hat E / (n - p)$, with
-$\hat E$ the residuals.
+
+Row $i$ of $Y^*$ is $Y_i^{*\top}$, and row $i$ of $\mathbf{X}$ holds the
+regressors of observation $i$: a one for the intercept, then the $l - 1$
+coordinates of $X_i$. So $Y^*$ is $n \times (d - 1)$, $\mathbf{X}$ is
+$n \times l$, and $\Theta$ is $l \times (d - 1)$. The rows of $E$ are i.i.d.
+$\cN(0_{d-1}, \Sigma)$. If we have other explanatory variables, we just add
+their columns to $\mathbf{X}$ and their rows to $\Theta$.
+
+We write $p$ for the number of columns of $\mathbf{X}$. Let
+$C \defeq (\mathbf{X}^\top \mathbf{X})^{-1}$. Then $C$ is a square matrix of
+size $p \times p$. Let $C_x$ be the corresponding slice of $C$ for the
+coordinates of $X$. Then $C_x$ is of size $(l - 1) \times (l - 1)$.
 
 ::: {#prp-clr-cov}
 ## Covariance of the clr coefficients
 
-For a compositional response and a compositional explanatory variable, let
-$$
-    \Omega_y \defeq K_y \Sigma K_y^\top ,
-    \qquad
-    \Omega_x \defeq F_x^\top C_x F_x ,
-$$
-of sizes $d \times d$ and $l \times l$. Then, for all parts $k, k'$ of the
-response and $j, j'$ of the explanatory variable,
+Consider the model given by @eq-model-cc, i.e., one compositional response and
+one compositional explanatory variable. Let
+$\Omega_y \defeq K_y \Sigma K_y^\top$ and $\Omega_x \defeq F_x^\top C_x F_x$ of
+sizes $d \times d$ and $l \times l$ respectively. Then, for all parts $k, k'$ of
+the response and parts $j, j'$ of the explanatory variable,
 $$
     \cov(\hat B_{kj}, \hat B_{k'j'}) = (\Omega_y)_{kk'} (\Omega_x)_{jj'} .
 $$
-For a scalar explanatory variable, the same holds with $F_x$ replaced by $1$ and
-$C_x$ by the diagonal entry of $C$ for that variable. For a scalar response, it
-holds with $K_y$ replaced by $1$ and $\Sigma$ by $\sigma^2$.
+
+For the model given by @eq-model-cs, the same holds with $F_x$ replaced by $1$
+and $C_x$ by the diagonal entry of $C$ for that variable. For the model given by
+@eq-model-sc, it holds with $K_y$ replaced by $1$ and $\Sigma$ by $\sigma^2$.
 :::
 
-The proof, in @sec-app-cov, applies the usual covariance of the OLS estimator of
-a multivariate linear model to @eq-clr-coef. Two remarks follow from it. First,
-$\Omega_y = K_y \Sigma K_y^\top$ is the clr covariance of the errors introduced
-above, and $\Omega_x$ is unchanged by a change of coordinates of $X$; so the
-covariance of the clr coefficients, like the coefficients themselves, does not
-depend on the choice of ilr or alr. Second, under normal errors, $\hat B_{kj}$
-is normal and independent of $\hat\Sigma$, so replacing $\Sigma$ by $\hat\Sigma$
-in $\Omega_y$ gives exact Student intervals with $n - p$ degrees of freedom
-[@dargel2024csda]:
+The proof of @prp-clr-cov is given in @sec-app-cov. Three remarks follow from
+it. First, the matrices $\Omega_y$ and $\Omega_x$ do not depend on the choice of
+ilr or alr. Second, we have the confidence interval for Student's t-distribution
+with $n - p$ degrees of freedom:
 $$
-    \hat B_{kj} \pm t_{n-p, 1-\alpha/2} \sqrt{(\hat\Omega_y)_{kk} (\hat\Omega_x)_{jj}} .
+    \hat B_{kj} \pm t_{n-p, 1-\alpha/2} \sqrt{(\hat\Omega_y)_{kk} (\Omega_x)_{jj}} .
 $$ {#eq-ci-clr}
 
-A clr coefficient compares one part of the response with the geometric mean of
-all the parts, which is hard to read on its own. The difference
-$B_{kj} - B_{rj}$ between two parts $k$ and $r$ of the response is easier to
-interpret: it drives the ratio $Y_k / Y_r$, as @sec-impacts shows. By
-@prp-clr-cov, its variance is
+Third, the variance of $\hat B_{kj} - \hat B_{rj}$ is
 $$
     \var(\hat B_{kj} - \hat B_{rj})
     = (\Omega_x)_{jj} \big( (\Omega_y)_{kk} + (\Omega_y)_{rr} - 2 (\Omega_y)_{kr} \big) ,
 $$ {#eq-var-diff}
-which gives intervals for these differences in the same way.
+which gives confidence intervals in the same way.
 
 ## Interpreting impacts {#sec-impacts}
 
@@ -478,11 +484,11 @@ By linearity of the three models, the fitted response $\hat y(h)$ moves along a
 straight line too, starting from the fitted value $\hat y_0$ of the chosen
 observation:
 
-  | Response      | Explanatory   | Fitted response $\hat y(h)$                  |
-  | ------------- | ------------- | -----------------------------                |
-  | scalar        | composition   | $\hat y_0 + h \, \clr(\hat b)^\top \clr(u)$  |
-  | composition   | scalar        | $\hat y_0 \oplus h \odot \hat\gamma$         |
-  | composition   | composition   | $\hat y_0 \oplus h \odot (\hat B \boxdot u)$ |
+  | Model         | Response      | Explanatory   | Fitted response $\hat y(h)$                  |
+  | ------------- | ------------- | ------------- | -------------------------------------------- |
+  | @eq-model-sc  | scalar        | composition   | $\hat y_0 + h \, \clr(\hat b)^\top \clr(u)$  |
+  | @eq-model-cs  | composition   | scalar        | $\hat y_0 \oplus h \odot \hat\gamma$         |
+  | @eq-model-cc  | composition   | composition   | $\hat y_0 \oplus h \odot (\hat B \boxdot u)$ |
 
   : Fitted response when the explanatory variable moves by $h$. {#tbl-path}
 
@@ -499,69 +505,95 @@ distance travelled by the explanatory variable.
 
 ### Share-ratio impacts
 
-By the first fact about straight lines, ratios of parts change in a simple way
-along @eq-line, on the explanatory side as well as on the response side.
-@dargel2024csda use this to define impact measures that compare the change of
-the response with the change of a ratio of two parts. With $j \neq l$ two parts
-of a composition, and $\theta$ the measure:
+Along a straight line, the log-ratio of any two parts grows linearly in $h$. For
+a compositional explanatory variable moving along @eq-line,
+$$
+    \log \frac{x_j(h)}{x_l(h)} = \log \frac{x_{0j}}{x_{0l}} + h \log \frac{u_j}{u_l} ,
+$$
+and for a compositional fitted response, which moves along
+$\hat y(h) = \hat y_0 \oplus h \odot v$ with $v = \hat\gamma$ or
+$v = \hat B \boxdot u$ (@tbl-path),
+$$
+    \log \frac{\hat y_j(h)}{\hat y_l(h)} = \log \frac{\hat y_{0j}}{\hat y_{0l}} + h \log \frac{v_j}{v_l} .
+$$
 
-- **scalar response, compositional explanatory variable**:
+@dargel2024csda therefore measure the impact of an explanatory variable by a
+quotient $\theta$ of two rates of change along the line: the change of the
+response over the change of the explanatory variable. For a ratio of two parts,
+the change is measured on its log, which amounts to a relative change: when the
+ratio grows by $1\%$, its log grows by about $0.01$.
+
+- **scalar response - compositional explanatory**. For two parts $j \neq l$ of
+  $X$, the quotient $\theta$ compares how much the fitted response changes with
+  how much the ratio $x_j / x_l$ changes in percent:
   $$
       \theta
       = \frac{\diff \hat y / \diff h}{\diff \log(x_j / x_l) / \diff h}
       = \frac{\clr(\hat b)^\top \clr(u)}{\log(u_j / u_l)} .
   $$ {#eq-imp-sc}
-  When $x_j / x_l$ is multiplied by $1 + \rho$ along the line, $\hat y$ changes
-  by exactly $\theta \log(1 + \rho) \approx \theta \rho$;
 
-- **compositional response, scalar explanatory variable**:
+  When $x_j / x_l$ changes relatively by $100\rho\%$, $\hat y$ changes
+  additively by exactly $\theta \log(1 + \rho) \approx \theta \rho$. If $\rho$
+  is small, then $\log (1 + \rho) \approx \rho$ and thus the additive change is
+  approximately $\theta \rho$;
+
+- **compositional response - scalar explanatory**. For two parts $j \neq l$ of
+  the response, the quotient $\theta$ measures how much the ratio
+  $\hat y_j / \hat y_l$ changes in percent per unit increase of $Z$:
   $$
       \theta
       = \frac{\diff \log(\hat y_j / \hat y_l)}{\diff h}
       = \log(\hat\gamma_j / \hat\gamma_l)
       = \clr(\hat\gamma)_j - \clr(\hat\gamma)_l .
   $$ {#eq-imp-cs}
-  When $Z$ increases by $\delta$, $\hat y_j / \hat y_l$ is multiplied by exactly
-  $e^{\delta \theta}$;
 
-- **compositional response and explanatory variable**, with $j \neq l$ two parts
-  of the response and $j' \neq l'$ two parts of the explanatory variable, the
-  share-ratio elasticity
+  When $Z$ changes additively by $\delta$, the ratio $\hat y_j / \hat y_l$
+  changes relatively by exactly $100 (e^{\delta \theta} - 1) \%$. If
+  $\delta \theta$ is small, then $e^{\delta \theta} - 1 \approx \delta \theta$
+  and thus the relative change is approximately $100 \delta \theta \%$;
+
+- **compositional response - explanatory variable**. For two parts $j \neq l$ of
+  the response and two parts $j' \neq l'$ of $X$, the quotient $\theta$ compares
+  how much the ratio $\hat y_j / \hat y_l$ changes in percent with how much the
+  ratio $x_{j'} / x_{l'}$ changes in percent. It is called the share-ratio
+  elasticity:
   $$
       \theta
       = \SRE_{jl, j'l'}(u)
       = \frac{\diff \log(\hat y_j / \hat y_l) / \diff h}{\diff \log(x_{j'} / x_{l'}) / \diff h}
       = \frac{\sum_{k=1}^l (\hat B_{jk} - \hat B_{lk}) \log u_k}{\log(u_{j'} / u_{l'})} .
   $$ {#eq-imp-cc}
-  When $x_{j'} / x_{l'}$ is multiplied by $1 + \rho$ along the line,
-  $\hat y_j / \hat y_l$ is multiplied by exactly $(1 + \rho)^\theta$: a rise of
-  $1\%$ of $x_{j'} / x_{l'}$ gives a rise of about $\theta\%$ of
-  $\hat y_j / \hat y_l$.
 
-In @eq-imp-cc, $\log u$ can replace $\clr(u)$ because the rows of $\hat B$ sum
-to zero. The key property of these measures is that **they are constant**: they
-do not depend on $h$, nor on the observation, nor on the scaling of $u$
-(replacing $u$ by $\lambda \odot u$ leaves them unchanged). A single number
-summarizes the impact for the whole sample, which is not the case for the
-changes of the shares themselves (see below).
+  When the ratio $x_{j'} / x_{l'}$ changes relatively by $100 \rho \%$, the
+  ratio $\hat y_j / \hat y_l$ changes relatively by exactly
+  $100 ((1 + \rho)^{\theta} - 1) \%$. If $\rho$ is small, then
+  $(1 + \rho)^{\theta} - 1 \approx \theta \rho$ and thus the relative change is
+  approximately $100 \theta \rho \%$.
 
-The direction $u$ matters, and is set in the package by the argument `Xdir`:
+The key property of these measures is: they do not depend on $h$, nor on the
+observation, nor on the scaling of $u$ (replacing $u$ by $\lambda \odot u$
+leaves them unchanged). A single number summarizes the impact for the whole
+sample, which is not the case for the changes of the shares themselves (see
+@sec-share-change below).
+
+The direction $u$ is set in the package `CoDaImpact` by the argument `Xdir`:
 
 - a composition: $u$ is that composition;
+
 - the name of a part $m$: $u$ is the vertex direction $e_m$. Then
-  $\log(u_{j'} / u_{l'})$ is non-zero only for pairs that contain $m$, and
-  @eq-imp-cc reduces to $\hat B_{jm} - \hat B_{lm}$ for $j' = m$;
-- `NULL` (the default): for each pair $(j', l')$, the direction
-  $e_{j'} \ominus e_{l'}$, which multiplies $x_{j'}$ by $e$ and divides $x_{l'}$
-  by $e$ before closure. Then @eq-imp-sc
-  $= \tfrac12 \big( \clr(\hat b)_{j'} - \clr(\hat b)_{l'} \big)$ and @eq-imp-cc
-  $= \tfrac12 (\hat B_{jj'} - \hat B_{lj'} - \hat B_{jl'} + \hat B_{ll'})$.
+  $\log(u_{j'} / u_{l'})$ is non-zero only for pairs that contain $m$. For
+  $j' = m$, @eq-imp-sc reduces to $\theta = \clr(\hat b)_{m}$; and @eq-imp-cc
+  reduces to $\hat B_{jm} - \hat B_{lm}$;
 
-The measure @eq-imp-cs, and @eq-imp-cc along a vertex direction, are differences
-of clr coefficients between two parts of the response. The intervals of
-@eq-var-diff therefore apply to them directly.
+- `NULL` (the default): for each pair $(j', l')$, the direction $u$ is
+  $e_{j'} \ominus e_{l'}$. @eq-imp-sc reduces to
+  $\theta = \tfrac12 \big( \clr(\hat b)_{j'} - \clr(\hat b)_{l'} \big)$.
+  @eq-imp-cc reduces to
+  $\theta = \tfrac12 (\hat B_{jj'} - \hat B_{lj'} - \hat B_{jl'} + \hat B_{ll'})$.
 
-### Changes of the shares: first order and exact
+**DONE HERE**
+
+### Changes of the shares: first order and exact {#sec-share-change}
 
 Ratios are constant along the line, but shares are not. Differentiating
 @eq-path-g at $h = 0$ (see @sec-app-eta) gives the rate of change of the log of
@@ -575,6 +607,7 @@ $$
     \hat y_j(h) \approx \hat y_{0j} (1 + h \eta_j) ,
     \qquad j = 1, \ldots, d .
 $$ {#eq-first-order}
+
 Since $\hat y_0^\top \eta = 0$, the approximate shares still sum to one. In the
 same way, on the explanatory side, $x_k(h) \approx x_{0k}(1 + h \rho_k)$ with
 $\rho_k = \log u_k - x_0^\top \log u$. For a scalar response, there is nothing
