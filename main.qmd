@@ -255,7 +255,8 @@ article.
   $$
       \rho_j \defeq \frac{\diff}{\diff h} \log x_j (h) \Big |_{h=0}
       = \log u_j - x^\top \log u .
-  $$
+  $$ {#eq-parts-change}
+
   Then we have an approximation $x_j(h) \approx x_j ( 1 + h \rho_j )$ for a
   small step $h$.
 
@@ -492,18 +493,26 @@ observation:
 
   : Fitted response when the explanatory variable moves by $h$. {#tbl-path}
 
-For a compositional response, this reads
+Then we have
 $$
-    \clr \hat y(h) = \clr \hat y_0
-                     + h \, g , \qquad g \defeq \begin{cases}
-                                                  \clr(\hat\gamma) & \text{for a scalar explanatory variable,} \\
-                                                  \hat B \clr(u)   & \text{for a compositional one.}
-                                                \end{cases}
+    \begin{cases}
+      \hat y(h)      & = \hat y_0 + h g      & \text{for scalar response,}        \\
+      \clr \hat y(h) & = \clr \hat y_0 + h g & \text{for compositional response.}
+    \end{cases}
+$$ {#eq-path-response}
+where
+$$
+    g \defeq \begin{cases}
+               \clr(\hat b)^\top \clr(u) & \text{for scalar response,}                                      \\
+               \clr(\hat\gamma)          & \text{for compositional response and scalar explanatory,}        \\
+               \hat B \clr(u)            & \text{for compositional response and compositional explanatory.}
+             \end{cases}
 $$ {#eq-path-g}
+
 These formulas are exact. When $u$ has Aitchison norm one, $h$ is the Aitchison
 distance travelled by the explanatory variable.
 
-### Share-ratio impacts
+### Share-ratio impacts {#sec-share-ratio-impacts}
 
 Along a straight line, the log-ratio of any two parts grows linearly in $h$. For
 a compositional explanatory variable moving along @eq-line,
@@ -523,9 +532,9 @@ response over the change of the explanatory variable. For a ratio of two parts,
 the change is measured on its log, which amounts to a relative change: when the
 ratio grows by $1\%$, its log grows by about $0.01$.
 
-- **scalar response - compositional explanatory**. For two parts $j \neq l$ of
-  $X$, the quotient $\theta$ compares how much the fitted response changes with
-  how much the ratio $x_j / x_l$ changes in percent:
+- **scalar response - compositional explanatory**: For two parts $j \neq l$ of
+  $X$, the quotient $\theta$ compares how much the fitted response changes
+  additively with how much the ratio $x_j / x_l$ changes relatively:
   $$
       \theta
       = \frac{\diff \hat y / \diff h}{\diff \log(x_j / x_l) / \diff h}
@@ -537,9 +546,9 @@ ratio grows by $1\%$, its log grows by about $0.01$.
   is small, then $\log (1 + \rho) \approx \rho$ and thus the additive change is
   approximately $\theta \rho$;
 
-- **compositional response - scalar explanatory**. For two parts $j \neq l$ of
+- **compositional response - scalar explanatory**: For two parts $j \neq l$ of
   the response, the quotient $\theta$ measures how much the ratio
-  $\hat y_j / \hat y_l$ changes in percent per unit increase of $Z$:
+  $\hat y_j / \hat y_l$ changes relatively per a unit increase of $Z$:
   $$
       \theta
       = \frac{\diff \log(\hat y_j / \hat y_l)}{\diff h}
@@ -552,11 +561,11 @@ ratio grows by $1\%$, its log grows by about $0.01$.
   $\delta \theta$ is small, then $e^{\delta \theta} - 1 \approx \delta \theta$
   and thus the relative change is approximately $100 \delta \theta \%$;
 
-- **compositional response - explanatory variable**. For two parts $j \neq l$ of
-  the response and two parts $j' \neq l'$ of $X$, the quotient $\theta$ compares
-  how much the ratio $\hat y_j / \hat y_l$ changes in percent with how much the
-  ratio $x_{j'} / x_{l'}$ changes in percent. It is called the share-ratio
-  elasticity:
+- **compositional response - compositional explanatory**: For two parts
+  $j \neq l$ of the response and two parts $j' \neq l'$ of $X$, the quotient
+  $\theta$ compares how much the ratio $\hat y_j / \hat y_l$ changes relatively
+  with how much the ratio $x_{j'} / x_{l'}$ changes relatively. It is called the
+  share-ratio elasticity:
   $$
       \theta
       = \SRE_{jl, j'l'}(u)
@@ -572,74 +581,99 @@ ratio grows by $1\%$, its log grows by about $0.01$.
 
 The key property of these measures is: they do not depend on $h$, nor on the
 observation, nor on the scaling of $u$ (replacing $u$ by $\lambda \odot u$
-leaves them unchanged). A single number summarizes the impact for the whole
-sample, which is not the case for the changes of the shares themselves (see
-@sec-share-change below).
-
-The direction $u$ is set in the package `CoDaImpact` by the argument `Xdir`:
+leaves them unchanged). The direction $u$ is set in the package `CoDaImpact` by
+the argument `Xdir`:
 
 - a composition: $u$ is that composition;
 
-- the name of a part $m$: $u$ is the vertex direction $e_m$. Then
-  $\log(u_{j'} / u_{l'})$ is non-zero only for pairs that contain $m$. For
-  $j' = m$, @eq-imp-sc reduces to $\theta = \clr(\hat b)_{m}$; and @eq-imp-cc
-  reduces to $\hat B_{jm} - \hat B_{lm}$;
+- the name of a part $m$: $u$ is the vertex direction $e_m$.
 
 - `NULL` (the default): for each pair $(j', l')$, the direction $u$ is
-  $e_{j'} \ominus e_{l'}$. @eq-imp-sc reduces to
-  $\theta = \tfrac12 \big( \clr(\hat b)_{j'} - \clr(\hat b)_{l'} \big)$.
-  @eq-imp-cc reduces to
-  $\theta = \tfrac12 (\hat B_{jj'} - \hat B_{lj'} - \hat B_{jl'} + \hat B_{ll'})$.
+  $e_{j'} \ominus e_{l'}$.
 
-**DONE HERE**
+### Elasticities and semi-elasticities {#sec-share-change}
 
-### Changes of the shares: first order and exact {#sec-share-change}
-
-Ratios are constant along the line, but shares are not. Differentiating
-@eq-path-g at $h = 0$ (see @sec-app-eta) gives the rate of change of the log of
-each fitted share,
+Differentiating @eq-path-response at $h = 0$ gives
 $$
-    \eta \defeq \frac{\diff}{\diff h} \log \hat y(h) \Big|_{h=0}
-    = (I_d - 1_d \hat y_0^\top) \, g ,
+    \eta \defeq \begin{cases}
+                  \dfrac{\diff}{\diff h} \hat y(h) \Big|_{h=0}      & = g
+                                                                    & \text{for scalar response,}        \\
+                  \dfrac{\diff}{\diff h} \log \hat y(h) \Big|_{h=0} & = (I_d - 1_d \hat y_0^\top) g
+                                                                    & \text{for compositional response,}
+                \end{cases}
 $$ {#eq-eta}
-and the first-order approximation
+where $g$ is defined by @eq-path-g.
+
+For a scalar response, there is nothing to approximate:
+$\hat y(h) = \hat y_0 + h \eta$ exactly. For a compositional response, it gives
+the first-order approximation (see @sec-app-eta)
 $$
     \hat y_j(h) \approx \hat y_{0j} (1 + h \eta_j) ,
     \qquad j = 1, \ldots, d .
 $$ {#eq-first-order}
 
-Since $\hat y_0^\top \eta = 0$, the approximate shares still sum to one. In the
-same way, on the explanatory side, $x_k(h) \approx x_{0k}(1 + h \rho_k)$ with
-$\rho_k = \log u_k - x_0^\top \log u$. For a scalar response, there is nothing
-to approximate: $\hat y(h) = \hat y_0 + h \clr(\hat b)^\top \clr(u)$ exactly.
+Above, $\hat y_{0j}$ is part $j$ of $\hat y_{0}$; and $\eta_j$ is the $j$-th
+coordinate of $\eta$. In the same way, for compositional explanatory,
+$x_j (h) \approx x_{0j} (1 + h \rho_j)$ with $\rho_j$ given by @eq-parts-change.
+The approximations still sum to one, i.e.,
+$\sum_j \hat y_{0j} (1 + h \eta_j) = \sum_j x_{0j} (1 + h \rho_j) = 1$. Indeed,
+$\hat y_0^\top \eta = x_0^\top \rho = 0$, so the first-order terms cancel when
+summed over the parts. For $h$ small enough, all approximate parts stay
+positive, so the approximations are still compositions.
 
-Unlike the share-ratio impacts, $\eta$ depends on the observation through
-$\hat y_0$. The approximation @eq-first-order is good for small steps only: for
-a large $h$ it can even give negative shares, while the exact path of @tbl-path
-always stays in the simplex. @sec-examples compares the two.
+The rate $\eta$ gives the elasticities and semi-elasticities of @morais2021,
+taken along standard directions: one unit of a scalar $Z$, or a vertex direction
+$e_m$ for a compositional $X$. Along $e_m$, the ratio of part $m$ to every other
+part $k$ grows at the same rate,
+$$
+    \log \frac{x_m(h)}{x_k(h)} = \log \frac{x_{0m}}{x_{0k}} + h ,
+    \qquad k \neq m ,
+$$
+so a step $h = 0.01$ means that part $m$ grows by about $1\%$ relative to each
+other part.
 
-### Elasticities and semi-elasticities
-
-@morais2021 interpret the effect of an explanatory variable on each share
-through elasticities and semi-elasticities. In the notation above, they are the
-first-order rates along a vertex direction $e_m$, or per unit of a scalar
-variable:
-
-- scalar response, compositional explanatory variable: the semi-elasticities
-  $\diff \hat y / \diff h = \clr(\hat b)_m$ along $e_m$, for $m = 1, \ldots, l$;
-  they sum to zero;
-- compositional response, scalar explanatory variable: the semi-elasticities
-  $\eta = (I_d - 1_d \hat y_0^\top) \clr(\hat\gamma)$;
-- compositional response and explanatory variable: the $d \times l$ matrix of
-  elasticities
+- **scalar response - compositional explanatory**: For part $m$ of $X$, the
+  semi-elasticity is
   $$
-      E \defeq (I_d - 1_d \hat y_0^\top) \, \hat B ,
-  $$
-  whose column $m$ is $\eta$ along $e_m$. For any direction $u$,
-  $\eta = E \clr(u)$.
+      E_m
+      \defeq \eta \big|_{u=e_m}
+      = \clr(\hat b)_m ,
+      \qquad m = 1, \ldots, l .
+  $$ {#eq-se-sc}
 
-The two last cases depend on the observation through $\hat y_0$. The package
-returns $E^\top$, with one row per part of the explanatory variable.
+  When part $m$ changes relatively by $100 \delta \%$ with respect to every
+  other part, $\hat y$ changes additively by exactly $E_m \log(1 + \delta)$,
+  which is approximately $E_m \delta$ if $\delta$ is small.
+
+- **compositional response - scalar explanatory**: For a part $m$ of the
+  response, the semi-elasticity is
+  $$
+      E_j
+      \defeq \eta_j \big|_{g=\clr(\hat\gamma)}
+      = \clr(\hat\gamma)_j - \hat y_0^\top \clr(\hat\gamma) ,
+      \qquad j = 1, \ldots, d .
+  $$ {#eq-se-cs}
+
+  When $Z$ changes additively by a small $\delta$, part $\hat y_j$ changes
+  relatively by approximately $100 \delta E_j \%$;
+
+- **compositional response - compositional explanatory**: For part $j$ of the
+  response and part $m$ of $X$, the elasticity is
+  $$
+      E_{jm}
+      \defeq \eta_j \big|_{u=e_m}
+      = \hat B_{jm} - \sum_{r=1}^d \hat y_{0r} \hat B_{rm} .
+  $$ {#eq-el-cc}
+
+  When part $m$ changes relatively by a small $100 \rho \%$ with respect to
+  every other part, part $\hat y_j$ changes relatively by approximately
+  $100 E_{jm} \rho \%$. The $d \times l$ matrix
+  $E \defeq (I_d - 1_d \hat y_0^\top) \hat B$ collects these elasticities.
+
+For compositional response, unlike the share-ratio impacts in
+@sec-share-ratio-impacts, $\eta$ depends on the observation through $\hat y_0$.
+
+**DONE**
 
 # The package `CoDaImpact` {#sec-package}
 
