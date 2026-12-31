@@ -664,8 +664,7 @@ other part.
 
   When part $m$ changes relatively by a small $100 \rho \%$ with respect to
   every other part, part $\hat y_j$ changes relatively by approximately
-  $100 E_{jm} \rho \%$. The $d \times l$ matrix
-  $E \defeq (I_d - 1_d \hat y_0^\top) \hat B$ collects these elasticities.
+  $100 E_{jm} \rho \%$.
 
 For compositional response, unlike the share-ratio impacts in
 @sec-share-ratio-impacts, $\eta$ depends on the observation through $\hat y_0$.
