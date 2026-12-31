@@ -636,8 +636,7 @@ other part.
   semi-elasticity is
   $$
       E_m
-      \defeq \eta \big|_{u=e_m}
-      = \clr(\hat b)_m ,
+      \defeq \eta \big|_{u=e_m} ,
       \qquad m = 1, \ldots, l .
   $$ {#eq-se-sc}
 
@@ -649,8 +648,7 @@ other part.
   response, the semi-elasticity is
   $$
       E_j
-      \defeq \eta_j \big|_{g=\clr(\hat\gamma)}
-      = \clr(\hat\gamma)_j - \hat y_0^\top \clr(\hat\gamma) ,
+      \defeq \eta_j \big|_{g=\clr(\hat\gamma)} ,
       \qquad j = 1, \ldots, d .
   $$ {#eq-se-cs}
 
@@ -661,8 +659,7 @@ other part.
   response and part $m$ of $X$, the elasticity is
   $$
       E_{jm}
-      \defeq \eta_j \big|_{u=e_m}
-      = \hat B_{jm} - \sum_{r=1}^d \hat y_{0r} \hat B_{rm} .
+      \defeq \eta_j \big|_{u=e_m} .
   $$ {#eq-el-cc}
 
   When part $m$ changes relatively by a small $100 \rho \%$ with respect to
