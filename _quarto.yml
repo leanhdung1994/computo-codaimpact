@@ -26,7 +26,8 @@ keywords: [compositional data regression, pairwise share ratio, impact measures]
 bibliography: references.bib
 github-user: leanhdung1994
 repo: "computo-codaimpact"
-status: "submitted"
+# status: "submitted"
+status: "published"
 citation:
   type: article-journal
   container-title: "Computo"

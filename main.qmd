@@ -495,10 +495,10 @@ observation:
 
 Then we have
 $$
-    \begin{cases}
-      \hat y(h)      & = \hat y_0 + h g      & \text{for scalar response,}        \\
-      \clr \hat y(h) & = \clr \hat y_0 + h g & \text{for compositional response.}
-    \end{cases}
+    \left\{ \begin{aligned}
+              \hat y(h)      & = \hat y_0 + h g      &  & \text{for scalar response,}        \\
+              \clr \hat y(h) & = \clr \hat y_0 + h g &  & \text{for compositional response.}
+            \end{aligned} \right.
 $$ {#eq-path-response}
 where
 $$
@@ -595,12 +595,12 @@ the argument `Xdir`:
 
 Differentiating @eq-path-response at $h = 0$ gives
 $$
-    \eta \defeq \begin{cases}
-                  \dfrac{\diff}{\diff h} \hat y(h) \Big|_{h=0}      & = g
-                                                                    & \text{for scalar response,}        \\
-                  \dfrac{\diff}{\diff h} \log \hat y(h) \Big|_{h=0} & = (I_d - 1_d \hat y_0^\top) g
-                                                                    & \text{for compositional response,}
-                \end{cases}
+    \eta \defeq \left\{
+                \begin{aligned}
+                  \dfrac{\diff}{\diff h} \hat y(h) \Big|_{h=0}      & = g                           &  & \text{for scalar response,}        \\
+                  \dfrac{\diff}{\diff h} \log \hat y(h) \Big|_{h=0} & = (I_d - 1_d \hat y_0^\top) g &  & \text{for compositional response,}
+                \end{aligned}
+                \right.
 $$ {#eq-eta}
 where $g$ is defined by @eq-path-g.
 
