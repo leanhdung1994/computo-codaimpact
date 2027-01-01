@@ -164,15 +164,13 @@ instead. Two choices are common.
 
   Let
   $$
-      \begin{aligned}
-        F_d & \defeq \begin{bmatrix}
-                       I_{d-1} & -1_{d-1}
-                     \end{bmatrix}, \\
-        K_d & \defeq \begin{bmatrix}
-                       I_{d-1} - \tfrac{1}{d} 1_{(d-1) \times (d-1)} \\
-                       -\tfrac{1}{d} 1_{d-1}^\top
-                     \end{bmatrix} .
-      \end{aligned}
+      F_d \defeq \begin{bmatrix}
+                   I_{d-1} & -1_{d-1}
+                 \end{bmatrix},
+      \qquad K_d \defeq \begin{bmatrix}
+                          I_{d-1} - \tfrac{1}{d} 1_{(d-1) \times (d-1)} \\
+                          -\tfrac{1}{d} 1_{d-1}^\top
+                        \end{bmatrix} .
   $$
 
   Then $F_d$ and $K_d$ are matrices of sizes $(d - 1) \times d$ and
@@ -644,7 +642,7 @@ other part.
   other part, $\hat y$ changes additively by exactly $E_m \log(1 + \delta)$,
   which is approximately $E_m \delta$ if $\delta$ is small.
 
-- **compositional response - scalar explanatory**: For a part $m$ of the
+- **compositional response - scalar explanatory**: For a part $j$ of the
   response, the semi-elasticity is
   $$
       E_j
@@ -686,55 +684,65 @@ This article uses version 0.2.0, available from GitHub:
 remotes::install_github("leanhdung1994/CoDaImpact@v0.2.0")
 ```
 
-<!-- Cite the data sources once they are in references.bib. -->
+@tbl-functions below links each function to the formula of @sec-impacts or of
+the section on inference that it computes.
 
-@tbl-functions links each function to the formula of @sec-impacts or of the
-section on inference that it computes.
-
-  | Function                    | Computes                                                     |
-  | --------------------------  | ------------------------------------------------------------ |
-  | `lmCoDa()`, `ToSimplex()`   | the fit in coordinates and the clr coefficients @eq-clr-coef |
-  | `confint()`                 | the intervals @eq-ci-clr, and @eq-var-diff with `y_ref`      |
-  | `CoDa_path()`, `CoDa_seq()` | points on the straight line @eq-line                         |
-  | `VariationScenario()`       | the exact fitted response of @tbl-path                       |
-  | `VariationTable()`          | the first-order variation @eq-eta, @eq-first-order           |
-  | `Elasticities()`            | the elasticities and semi-elasticities, the matrix $E$       |
-  | `Impacts()`                 | the share-ratio impacts @eq-imp-sc, @eq-imp-cs, @eq-imp-cc   |
-  | `ShareRatioElasticities()`  | the share-ratio elasticities @eq-imp-cc, and their plot      |
+  | Function                    | Computes                                                               |
+  | --------------------------  | ------------------------------------------------------------           |
+  | `lmCoDa()`, `ToSimplex()`   | the fit in coordinates and the clr coefficients @eq-clr-coef           |
+  | `confint()`                 | the confidence intervals @eq-ci-clr and @eq-var-diff                   |
+  | `CoDa_path()`, `CoDa_seq()` | points on the straight line @eq-line                                   |
+  | `VariationScenario()`       | the exact fitted response of @tbl-path                                 |
+  | `VariationTable()`          | the first-order variation @eq-eta, @eq-first-order                     |
+  | `Elasticities()`            | the elasticities and semi-elasticities @eq-se-sc, @eq-se-cs, @eq-el-cc |
+  | `Impacts()`                 | the share-ratio impacts @eq-imp-sc, @eq-imp-cs, @eq-imp-cc             |
+  | `ShareRatioElasticities()`  | the share-ratio elasticities @eq-imp-cc, and their plot                |
 
   : The main functions of `CoDaImpact` and the formulas they compute.
     {#tbl-functions}
 
-To show each function, we fit one model on the `election` data, the most general
-case: the vote shares of the left, the right and the extreme right in the 95
-French departments, explained by the age composition of the population and the
-share of asset owners.
+To illustrate each function, we fit one model on the `election` data, the most
+general case: the vote shares in the 95 French departments, explained by the age
+composition and the proportion of people who own assets.
 
 ```{r}
 #| label: fit-election
 #| code-fold: false
 
-model_election <- lmCoDa(
-  ilr(cbind(left, right, extreme_right)) ~
-    ilr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
-  data = election
+# One matrix column per compositional variable,
+# one plain column for the scalar
+df <- data.frame(row.names = seq_len(nrow(election)))
+df$vote <- cbind(
+  left = election$left,
+  right = election$right,
+  extreme_right = election$extreme_right
 )
-age_var <- "cbind(Age_1839, Age_4064, Age_65plus)"
+df$age <- cbind(
+  Age_1839 = election$Age_1839,
+  Age_4064 = election$Age_4064,
+  Age_65plus = election$Age_65plus
+)
+df$asset <- election$asset_owner_rate
+
+model_election <- lmCoDa(ilr(vote) ~ ilr(age) + asset, data = df)
 ```
 
 ## Fitting a model and changing space
 
-`lmCoDa(formula, data, ...)` calls `lm()` on the log-ratio coordinates, then
-`ToSimplex()`, which turns the `lm` object into an object of class `lmCoDa`.
-`ToSimplex()` can also be applied directly to a model fitted with `lm()`. It
-stores, for each variable, the pair $(F, K)$ of @eq-FK, the clr coefficients and
-their covariance.
+`lmCoDa(formula, data, ...)` calls `lm()` on the log-ratio coordinates and then
+calls `ToSimplex()`. This function `ToSimplex()` turns the `lm` object into an
+object of class `lmCoDa`, which stores, for each variable:
+
+- the pair $(F, K)$ of @eq-FK;
+- its coefficients in coordinates, in clr and in the simplex;
+- the matrices of @prp-clr-cov, in coordinates and in clr: $\hat\Sigma$ and
+  $\hat\Omega_y$ for the response, $C_x$ and $\Omega_x$ for an explanatory
+  variable. Their products give the covariances of the coefficients.
 
 The methods `coef()`, `fitted()`, `predict()` and `residuals()` work as for
 `lm`, with an extra argument `space`: `NULL` (the default) gives the results in
-coordinates, `"clr"` in clr, and `"simplex"` as compositions. With
-`space = "clr"`, `coef()` returns $\hat B^\top$: one row per part of the
-explanatory variable and one column per part of the response.
+coordinates, `"clr"` in clr, and `"simplex"` as compositions. The object keeps
+the class `lm`, so `summary()` and the other `lm` methods still work.
 
 ```{r}
 #| label: coef-clr
@@ -743,22 +751,28 @@ explanatory variable and one column per part of the response.
 coef(model_election, space = "clr")
 ```
 
-Whatever the coordinates in the formula, these clr coefficients are the same
-(@sec-examples checks this). The other functions name a variable by the argument
-`Xvar`: for a compositional variable, it is the text inside `ilr()` or `alr()`
-in the formula, here `age_var`; for a scalar variable, its name.
+Above `coef()` stacks the clr coefficients of all the terms, with one column per
+part of the response. Here, the first row is $\clr(\hat\alpha)^\top$, the next
+three rows are $\hat B^\top$ (one per age group), and the last row is
+$\clr(\hat\gamma)^\top$ for `asset`.
+
+The other functions name a variable by the argument `Xvar`: the term as written
+in the formula, without `ilr()` or `alr()`, here `"age"` or `"asset"`.
 
 ## Straight lines in the simplex
 
-Two functions compute points on the straight line @eq-line, closed to one:
+Two functions compute points $x(h)$ on the straight line @eq-line, one row per
+point, with $k = 0, 1, \ldots, n$ and $n$ = `n_steps`:
 
-- `CoDa_path(comp_direc, comp_from, step_size = .01, n_steps = 100)` starts from
-  `comp_from` and takes `n_steps` steps of size `step_size` in the direction
-  `comp_direc`;
-- `CoDa_seq(comp_from, comp_to, n_steps = 100)` goes from `comp_from` to
-  `comp_to`.
+- `CoDa_path(comp_direc, comp_from, step_size = .01, n_steps = 100)` takes $x$ =
+  `comp_from`, $u$ = `comp_direc` scaled to Aitchison norm one, and
+  $h = k \times$ `step_size`. So `step_size` is the distance between two
+  consecutive points;
+- `CoDa_seq(comp_from, comp_to, n_steps = 100)` takes $x$ = `comp_from`, $u$ =
+  `comp_to` $\ominus$ `comp_from` and $h = k / n$. So the line goes from
+  `comp_from` ($h = 0$) to `comp_to` ($h = 1$).
 
-With `add_opposite = TRUE`, both also go the other way.
+With `add_opposite = TRUE`, $k$ also takes the values $-n, \ldots,-1$.
 
 ```{r}
 #| label: coda-seq
@@ -770,38 +784,47 @@ CoDa_seq(comp_from = c(.3, .4, .3), comp_to = c(.2, .3, .5), n_steps = 3)
 ## Confidence intervals
 
 `confint(object, parm, level = .95, y_ref = NULL)` gives the intervals
-@eq-ci-clr for the clr coefficients of the variable `parm`, which has no
-default. The result has one row per pair of a response part `Y` and an
-explanatory part `X`, with the estimate, its standard deviation and the bounds.
+@eq-ci-clr for the clr coefficients of the variable `parm`. Each row is one
+coefficient $\hat B_{kj}$: the column `Y` gives the part $k$ of the response,
+column `X` gives the part $j$ of the explanatory variable, `EST` the estimate
+$\hat B_{kj}$, `SD` its standard deviation
+$\sqrt{(\hat\Omega_y)_{kk} (\Omega_x)_{jj}}$, and the last two columns the
+bounds.
 
 ```{r}
 #| label: confint
 #| code-fold: false
 
-confint(model_election, parm = age_var)
+confint(model_election, parm = "age")
 ```
 
-With `y_ref`, a part of the response, it gives instead the intervals
-@eq-var-diff for the differences $\hat B_{kj} - \hat B_{y_{\text{ref}}, j}$. The
-rows of the reference part are then zero.
+With `y_ref`, the part $r$ of the response, it gives instead the intervals for
+the differences $\hat B_{kj} - \hat B_{rj}$, with the variance @eq-var-diff: the
+column `Y_ref` gives $r$, `DIFF` the difference, and `SD` its standard
+deviation. The rows with $k = r$ are then zero.
 
 ```{r}
 #| label: confint-yref
 #| code-fold: false
 
-confint(model_election, parm = age_var, y_ref = "left")
+confint(model_election, parm = "age", y_ref = "left")
 ```
 
 ## Scenarios and first-order variations
 
 Both functions move the variable `Xvar` of the observation `obs` (by default the
-first one) along a direction `Xdir`, set as in @sec-impacts: a composition, or
-the name of a part for a vertex direction. With `normalize_Xdir = TRUE` (the
-default), the direction is scaled to norm one.
+first one). For a compositional variable, the move follows a direction `Xdir`,
+set as in @sec-impacts: a composition, or the name of a part for a vertex
+direction. With `normalize_Xdir = TRUE` (the default), the direction is scaled
+to Aitchison norm one, so that $h$ is the distance travelled in the simplex. For
+a scalar variable, `Xdir` is not used and the step adds $h$ to its value.
 
 `VariationScenario(object, Xvar, Xdir, obs = 1, inc_size = .1, n_steps = 100)`
-returns the exact fitted response of @tbl-path for $h$ = `inc_size` times
-$-$`n_steps`, …, `n_steps`. The result has two matrix columns, `Y` and `X`.
+computes the exact fitted response of @tbl-path for $h = k \times$ `inc_size`,
+$k = -n, \ldots, n$ with $n$ = `n_steps`. Each row is one step $k$ (the row
+name): the column `Y` gives $\hat y(h)$, with one column per part of the
+response, and the column `X` gives the moved variable $x(h)$ of @eq-line, or
+$x_0 + h$ for a scalar.
 
 ```{r}
 #| label: scenario
@@ -809,91 +832,97 @@ $-$`n_steps`, …, `n_steps`. The result has two matrix columns, `Y` and `X`.
 
 VariationScenario(
   model_election,
-  Xvar = age_var,
+  Xvar = "age",
   Xdir = "Age_65plus",
   n_steps = 3
 )
 ```
 
 `VariationTable(object, Xvar, Xdir, obs = 1, inc_size = .1)` gives the
-first-order variation @eq-first-order for one step of size $h$ = `inc_size`: the
-initial and new shares, $\eta$ (row "Elasticity"), and the variation in percent
-and in percentage points. With `inc_rate`, the step is chosen so that the part
-named in `Xdir` changes by this rate. With `Ytotal`, the variation is also given
-in units of the response.
+first-order variation @eq-first-order for one step $h$ = `inc_size`. Each column
+is a part $j$ of the response, and the rows are $\hat y_{0j}$ ("Initial parts"),
+$\hat y_{0j} (1 + h \eta_j)$ ("New parts"), $\eta_j$ of @eq-eta ("Elasticity"),
+$100 \, h \eta_j$ ("Variation in %") and $100 \, \hat y_{0j} h \eta_j$
+("Variation in % points").
 
 ```{r}
 #| label: variation-table
 #| code-fold: false
 
-VariationTable(model_election, Xvar = age_var, Xdir = "Age_65plus")
+VariationTable(model_election, Xvar = "age", Xdir = "Age_65plus")
 ```
 
-The row "Elasticity" is $\eta$ along the direction scaled to norm one. It
-matches the elasticities below only with `normalize_Xdir = FALSE`.
+The row "Elasticity" is $\eta$ along the direction scaled to norm one.
 
 ## Elasticities and share-ratio impacts
 
 `Elasticities(object, Xvar, obs = 1)` returns the elasticities or
-semi-elasticities at the observation `obs`. For two compositions, it is
-$E^\top$: one row per part of the explanatory variable.
+semi-elasticities at the observation `obs`. When both response and explanatory
+are compositional, the entry in row $m$ (part of the explanatory variable) and
+column $j$ (part of the response) is $E_{jm}$ of @eq-el-cc. For compositional
+response and scalar explanatory, the single row gives $E_j$ of @eq-se-cs. For
+scalar response, one row per part $m$ gives $E_m$ of @eq-se-sc.
 
 ```{r}
 #| label: elasticities
 #| code-fold: false
 
-Elasticities(model_election, Xvar = age_var)
+Elasticities(model_election, Xvar = "age")
 ```
 
-`Impacts(object, Xvar, Xdir = NULL)` returns the share-ratio impacts @eq-imp-sc,
-@eq-imp-cs or @eq-imp-cc, depending on the model, in the column `FI`. The
-columns `Yj` and `Yl` give the pair of response parts, and `Xj` and `Xl` the
-pair of explanatory parts.
+`Impacts(object, Xvar, Xdir = NULL)` returns the share-ratio impacts $\theta$ of
+@eq-imp-sc, @eq-imp-cs or @eq-imp-cc, depending on the model. Each row is one
+pair of distinct parts: `Yj` and `Yl` give the pair $(j, l)$ of the response,
+`Xj` and `Xl` the pair $(j', l')$ of the explanatory variable (only the columns
+of the compositional side appear), and `FI` gives $\theta$.
 
 ```{r}
 #| label: impacts
 #| code-fold: false
 
-head(Impacts(model_election, Xvar = age_var))
+head(Impacts(model_election, Xvar = "age"))
 ```
 
-`ShareRatioElasticities(object, Xvar, Xdir = NULL)` returns the same values in a
-column `SRE`, for two compositions only. Its `plot()` method, with arguments
-`n_bins`, `width` and `max_size`, draws all the elasticities in one figure, as
-in @dargel2024csda; @sec-examples shows it.
-
-With the default `Xdir = NULL`, each pair $(j', l')$ uses its own direction
+`ShareRatioElasticities(object, Xvar, Xdir = NULL)` works only when both
+response and explanatory are compositional. It returns the same values as
+`Impacts()`, in a column `SRE`, but as an object of class
+`ShareRatioElasticities`, whose `plot()` method draws all of them in one figure,
+as in figure 15 of @dargel2024csda; @sec-examples shows it. With the default
+`Xdir = NULL`, each pair $(j', l')$ uses its own direction
 $e_{j'} \ominus e_{l'}$. When `Xdir` names a part $m$, the pairs that do not
 contain $m$ have $\log(u_{j'} / u_{l'}) = 0$, and the package returns `Inf` or
-`-Inf` for them. These rows should be dropped.
+`-Inf` for them. `plot()` leaves these rows out.
 
 ## Data sets and tests
 
-The package comes with three data sets, one per type of model, used in
-@sec-examples:
+The package comes with four data sets. The first three, one per type of model,
+are used in @sec-examples:
 
-- `rice_yields`: the rice yield, the precipitation and the composition of low,
-  medium and high temperatures, for 63 Vietnamese provinces from 1987 to 2016;
+- `rice_yields`: the rice yield, the precipitation and the shares of days with a
+  low, medium or high maximum temperature, for 63 Vietnamese provinces from 1987
+  to 2016 [@trinh2023];
 - `car_market`: the monthly shares of five car segments in France from 2003 to
-  2015, with the GDP, the household expenditure, the price of diesel and the
-  scrapping subsidy;
-- `election`: the vote shares of the 2015 French departmental elections, with
-  the age and education compositions and other rates of the 95 departments.
+  2015 (synthetic, from a model based on Renault data), with the GDP, the
+  household expenditure, the price of diesel, and a dummy equal to one in the
+  months when the government paid a subsidy for scrapping an old car
+  [@morais2018];
+- `election`: the vote shares of the 2015 French departmental elections in 95
+  departments, with the age and education compositions and the rates of
+  unemployment, asset owners, income-tax payers and foreigners [@nguyen2022].
 
-Each R file of the package has a file of tests in `inst/tinytest`, run with the
-package `tinytest`.
+The fourth, `toulouse_retail`, holds simulated visitor shares of nine shopping
+malls around Toulouse.
 
 ## What changes in version 0.2.0
 
 Version 0.2.0 renames the former `Impacts()` to `Elasticities()`, and the new
 `Impacts()` computes the share-ratio impacts of @dargel2024csda.
-`ShareRatioElasticities()` gets a `plot()` method. It also fixes four bugs of
+`ShareRatioElasticities()` gets a `plot()` method. It also fixes some bugs of
 version 0.1.0: the clr covariances, and so the intervals of `confint()`, were
 wrong for alr coordinates; `VariationTable()` was wrong for a scalar response;
-`normalize_Xdir` had no effect in `VariationScenario()`; and a named `Xdir` was
-matched to the parts by position instead of by name. Finally, all functions
-check their inputs, and `CoDa_seq()` and `CoDa_path()` return compositions
-closed to one.
+and a named `Xdir` was matched to the parts by position instead of by name.
+Finally, all functions check their inputs, and `CoDa_seq()` and `CoDa_path()`
+return compositions closed to one.
 
 # Detailed examples {#sec-examples}
 
@@ -1100,7 +1129,7 @@ pair of parties and each pair of age groups. @fig-sre draws them all.
 #|   age composition. Each symbol is one pair of parties (column) and one pair
 #|   of age groups (row); its size and color give the value."
 
-sre_election <- ShareRatioElasticities(model_election, Xvar = age_var)
+sre_election <- ShareRatioElasticities(model_election, Xvar = "age")
 plot(sre_election, n_bins = 5)
 ```
 
@@ -1125,7 +1154,7 @@ interval:
 #| label: election-confint
 #| code-fold: false
 
-ci_election <- confint(model_election, parm = age_var, y_ref = "left")
+ci_election <- confint(model_election, parm = "age", y_ref = "left")
 subset(ci_election, X == "Age_65plus")
 ```
 
@@ -1140,16 +1169,8 @@ coordinates for the age, and then for the vote:
 #| label: election-invariance
 #| code-fold: false
 
-model_alr_age <- lmCoDa(
-  ilr(cbind(left, right, extreme_right)) ~
-    alr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
-  data = election
-)
-model_alr_vote <- lmCoDa(
-  alr(cbind(left, right, extreme_right)) ~
-    ilr(cbind(Age_1839, Age_4064, Age_65plus)) + asset_owner_rate,
-  data = election
-)
+model_alr_age <- lmCoDa(ilr(vote) ~ alr(age) + asset, data = df)
+model_alr_vote <- lmCoDa(alr(vote) ~ ilr(age) + asset, data = df)
 
 # Same clr coefficients and same intervals for the three fits
 c(
@@ -1162,12 +1183,12 @@ c(
     coef(model_alr_vote, space = "clr")
   )),
   ci_alr_age = isTRUE(all.equal(
-    confint(model_election, parm = age_var),
-    confint(model_alr_age, parm = age_var)
+    confint(model_election, parm = "age"),
+    confint(model_alr_age, parm = "age")
   )),
   ci_alr_vote = isTRUE(all.equal(
-    confint(model_election, parm = age_var),
-    confint(model_alr_vote, parm = age_var)
+    confint(model_election, parm = "age"),
+    confint(model_alr_vote, parm = "age")
   ))
 )
 ```
@@ -1186,7 +1207,7 @@ n_steps <- 60
 h <- step_size * (-n_steps:n_steps)
 scenario_election <- VariationScenario(
   model_election,
-  Xvar = age_var,
+  Xvar = "age",
   Xdir = "Age_65plus",
   inc_size = step_size,
   n_steps = n_steps
@@ -1195,11 +1216,9 @@ vote_exact <- scenario_election$Y
 age_exact <- scenario_election$X
 
 # First order: y0 * (1 + h * eta), with eta from VariationTable()
-eta <- unlist(VariationTable(
-  model_election,
-  Xvar = age_var,
-  Xdir = "Age_65plus"
-)["Elasticity", ])
+eta <- unlist(VariationTable(model_election, Xvar = "age", Xdir = "Age_65plus")[
+  "Elasticity",
+])
 y0 <- vote_exact[h == 0, ]
 vote_first <- sapply(
   names(y0),
