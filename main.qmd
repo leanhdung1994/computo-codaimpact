@@ -42,7 +42,7 @@ Many quantities in practice are observed as parts of a whole. A household splits
 its budget between food, housing and transport; voters split between parties; a
 rock sample splits into minerals. In such cases, the total is often of little
 interest, and what matters is how it is divided. They are vectors of positive
-numbers that sum to one, called *compositions data/variables* (or just
+numbers that sum to one, called *compositional data/variables* (or just
 *compositions* for short) [@aitchison1986; @pawlowsky2015]. Their defining
 feature is that their entries are positive and linearly dependent. As such,
 applying linear regression naively on compositions would be problematic.
@@ -63,10 +63,9 @@ We are interested in the question: how does the BMI change if the share of
 activity goes up by two percentage points? A problem naturally arises: the
 shares sum to one, so the two points must be taken from sleep, from sitting, or
 from both, and the answer depends on how they are split between the two.
-@morais2021 and @dargel2024csda tackle this by asking a more informative
-question: "what if the ratio of activity to sitting goes up by $10\%$?".
+@dargel2024csda tackle this by asking a more informative question: "what if the
+ratio of activity to sitting goes up by $10\%$?".
 
-::: {.callout-important title="To be revised"}
 The fitted model does not answer this question directly: its coefficients live
 in the coordinate space, while the question is about shares, in the simplex. The
 R package `CoDaImpact` brings the fitted model back to the simplex and computes
@@ -74,20 +73,14 @@ the answer. Version 0.1.0 is on CRAN. This article presents version 0.2.0,
 available on GitHub, which corrects some errors of 0.1.0 and adds the
 share-ratio impacts.
 
-The article contributes in four aspects:
+The article contributes in two aspects:
 
-- It gives one geometric reading for the three types of models (scalar on
-  composition, composition on scalar, and composition on composition): every
-  interpretation follows the fitted response along a straight line
-  $x \oplus h \odot u$ of the simplex.
+- It gives a precise account of the mathematics behind the package: each
+  function is linked to the quantity it computes. We also provide a rigorous
+  intepretation of their outputs: every interpretation follows the fitted
+  response along a straight line $x \oplus h \odot u$ of the simplex.
 - It gives a self-contained derivation of the covariance of the clr
-  coefficients, valid for both ilr and alr coordinates, on which the intervals
-  of @dargel2024csda rest.
-- It compares the exact variation of the response along a line with its
-  first-order approximation, and bounds the error of the approximation.
-- It describes the corrected and tested implementation of version 0.2.0 and
-  shows it on three real data sets.
-:::
+  coefficients, on which the intervals of @dargel2024csda rest.
 
 @sec-background recalls the geometry of the simplex, the regression models with
 their inference, and the interpretation of impacts. @sec-package presents the
@@ -199,11 +192,11 @@ $$
 $$ {#eq-FK}
 
 $F$ takes a variable from clr to its coordinates, and $K$ brings it back. They
-are $(F, K) = (V^\top, V)$ for for ilr coordinates, and $(F, K) = (F_d, K_d)$
-for alr coordinates. In both cases $K F = G_d$, the matrix that maps any vector
-of $\bR^d$ to its centered version.
+are $(F, K) = (V^\top, V)$ for ilr coordinates, and $(F, K) = (F_d, K_d)$ for
+alr coordinates. In both cases $K F = G_d$, the matrix that maps any vector of
+$\bR^d$ to its centered version.
 
-Throughout the paper, we denote by $x^* \in \bR^{d-1}$ the coordinate of
+Throughout the paper, we denote by $x^* \in \bR^{d-1}$ the coordinates of
 $x \in \bR^d$ by a log-ratio transformation (either alr or ilr).
 
 ### Linear maps
@@ -381,17 +374,29 @@ $\hat B^\top$, with one row per part of the explanatory variable.
 **The two other models:**
 
 - *Composition on scalar* @eq-model-cs. Step 1 gives
-  $\clr(Y_i) = \clr(\alpha) + Z_i \clr(\gamma) + \clr(\eps_i)$. Step 2 gives
-  $Y_i^* = \alpha^* + Z_i \gamma^* + \eps_i^*$ with
-  $\gamma^* \defeq F_y \clr(\gamma)$. Step 3 gives
+  $$
+      \clr(Y_i) = \clr(\alpha) + Z_i \clr(\gamma) + \clr(\eps_i).
+  $$
+  Step 2 gives
+  $$
+      Y_i^* = \alpha^* + Z_i \gamma^* + \eps_i^*
+  $$
+  with $\gamma^* \defeq F_y \clr(\gamma)$. Step 3 gives
   $\clr(\hat\gamma) = K_y \hat\gamma^*$ because
   $K_y \gamma^* = K_y F_y \clr(\gamma) = G_d \clr(\gamma) = \clr(\gamma)$.
 
 - *Scalar on composition* @eq-model-sc. Step 1 gives
-  $\langle b, X_i \rangle_A = \clr(b)^\top \clr(X_i)$. Step 2 replaces
-  $\clr(X_i)$ by $K_x X_i^*$, so $Y_i = a + b^{*\top} X_i^* + \eps_i$ with
-  $b^* \defeq K_x^\top \clr(b)$. Step 3 gives $\clr(\hat b) = F_x^\top \hat b^*$
-  because $F_x^\top b^* = (K_x F_x)^\top \clr(b) = G_l \clr(b) = \clr(b)$.
+  $\langle b, X_i \rangle_A = \clr(b)^\top \clr(X_i)$ and thus
+  $$
+      Y_i = a + \clr(b)^\top \clr(X_i) + \eps_i .
+  $$
+  Step 2 replaces $\clr(X_i)$ by $K_x X_i^*$, so
+  $$
+      Y_i = a + b^{*\top} X_i^* + \eps_i
+  $$
+  with $b^* \defeq K_x^\top \clr(b)$. Step 3 gives
+  $\clr(\hat b) = F_x^\top \hat b^*$ because
+  $F_x^\top b^* = (K_x F_x)^\top \clr(b) = G_l \clr(b) = \clr(b)$.
 
 In summary, the clr coefficients are estimated by
 $$
@@ -540,13 +545,11 @@ ratio grows by $1\%$, its log grows by about $0.01$.
   $$ {#eq-imp-sc}
 
   When $x_j / x_l$ changes relatively by $100\rho\%$, $\hat y$ changes
-  additively by exactly $\theta \log(1 + \rho) \approx \theta \rho$. If $\rho$
-  is small, then $\log (1 + \rho) \approx \rho$ and thus the additive change is
-  approximately $\theta \rho$;
+  additively by exactly $\theta \log(1 + \rho) \approx \theta \rho$;
 
 - **compositional response - scalar explanatory**: For two parts $j \neq l$ of
   the response, the quotient $\theta$ measures how much the ratio
-  $\hat y_j / \hat y_l$ changes relatively per a unit increase of $Z$:
+  $\hat y_j / \hat y_l$ changes relatively per unit increase of $Z$:
   $$
       \theta
       = \frac{\diff \log(\hat y_j / \hat y_l)}{\diff h}
@@ -611,7 +614,7 @@ $$
 $$ {#eq-first-order}
 
 Above, $\hat y_{0j}$ is part $j$ of $\hat y_{0}$; and $\eta_j$ is the $j$-th
-coordinate of $\eta$. In the same way, for compositional explanatory,
+entry of $\eta$. In the same way, for compositional explanatory,
 $x_j (h) \approx x_{0j} (1 + h \rho_j)$ with $\rho_j$ given by @eq-parts-change.
 The approximations still sum to one, i.e.,
 $\sum_j \hat y_{0j} (1 + h \eta_j) = \sum_j x_{0j} (1 + h \rho_j) = 1$. Indeed,
@@ -666,8 +669,6 @@ other part.
 
 For compositional response, unlike the share-ratio impacts in
 @sec-share-ratio-impacts, $\eta$ depends on the observation through $\hat y_0$.
-
-**DONE**
 
 # The package `CoDaImpact` {#sec-package}
 
@@ -873,8 +874,8 @@ Elasticities(model_election, Xvar = "age")
 `Impacts(object, Xvar, Xdir = NULL)` returns the share-ratio impacts $\theta$ of
 @eq-imp-sc, @eq-imp-cs or @eq-imp-cc, depending on the model. Each row is one
 pair of distinct parts: `Yj` and `Yl` give the pair $(j, l)$ of the response,
-`Xj` and `Xl` the pair $(j', l')$ of the explanatory variable (only the columns
-of the compositional side appear), and `FI` gives $\theta$.
+`Xj` and `Xl` the pair $(j', l')$ of the explanatory variable, and `FI` gives
+$\theta$.
 
 ```{r}
 #| label: impacts
@@ -889,9 +890,7 @@ response and explanatory are compositional. It returns the same values as
 `ShareRatioElasticities`, whose `plot()` method draws all of them in one figure,
 as in figure 15 of @dargel2024csda; @sec-examples shows it. With the default
 `Xdir = NULL`, each pair $(j', l')$ uses its own direction
-$e_{j'} \ominus e_{l'}$. When `Xdir` names a part $m$, the pairs that do not
-contain $m$ have $\log(u_{j'} / u_{l'}) = 0$, and the package returns `Inf` or
-`-Inf` for them. `plot()` leaves these rows out.
+$e_{j'} \ominus e_{l'}$.
 
 ## Data sets and tests
 
@@ -943,10 +942,10 @@ num <- function(x, digits = 2) {
 ## Scalar on composition: rice yields
 
 The data `rice_yields` cover the 63 provinces of Vietnam from 1987 to 2016. We
-explain the rice yield `YIELD` (in tons per hectare) by the precipitation and by
-the composition `TEMPERATURES`: the shares of days in the year whose maximal
-temperature is low (below 25.1°C), medium (25.1 to 35.4°C) or high (above
-35.4°C).
+explain the rice yield `YIELD` (in tons per hectare) by the precipitation
+`PRECIPITATION` and by the temperature `TEMPERATURES`. Here `TEMPERATURES` is a
+composition denoting shares of days in the year whose maximal temperature is
+`LOW` (below 25.1°C), `MEDIUM` (25.1 to 35.4°C) or `HIGH` (above 35.4°C).
 
 ```{r}
 #| label: rice-fit
@@ -960,15 +959,8 @@ coef(model_rice, space = "clr")
 confint(model_rice, parm = "TEMPERATURES")
 ```
 
-The clr coefficients $\clr(\hat b)$ of the three temperature classes sum to
-zero, so only their contrasts matter. More high-temperature days at the expense
-of the other classes lower the yield: the interval for `HIGH` lies below zero.
-The temperatures explain little of the variation of the yield, though (R^2 =
-`r num(summary(model_rice)$r.squared, 3)`), which is expected without province
-or year effects.
-
-The share-ratio impacts @eq-imp-sc give one number per pair of classes, here
-with the default directions $e_{j'} \ominus e_{l'}$:
+More high-temperature days at the expense of the other classes lower the yield:
+the interval for `HIGH` lies below zero.
 
 ```{r}
 #| label: rice-impacts
@@ -985,15 +977,11 @@ impacts_rice
 theta_rice <- with(impacts_rice, FI[Xj == "HIGH" & Xl == "MEDIUM"])
 ```
 
-For the pair HIGH/MEDIUM, $\theta = `r num(theta_rice, 4)`$: when the ratio of
-high to medium days doubles, the fitted yield changes by
-$\theta \log 2 = `r num(theta_rice * log(2), 4)`$ tons per hectare, in every
-province and every year.
-
-For a scalar response, the path of the fitted response is exactly linear in $h$
-(@tbl-path). The scenario towards the vertex `HIGH`, for the first observation
-(`r rice_yields$PROVINCE[1]`, `r rice_yields$YEAR[1]`), shows constant steps of
-the yield while the shares of the temperature classes move:
+The share-ratio impacts @eq-imp-sc give one number per pair of classes, here
+with the default directions $e_{j'} \ominus e_{l'}$. For the pair HIGH/MEDIUM,
+$\theta = `r num(theta_rice, 4)`$: when the ratio of high to medium days
+doubles, the fitted yield changes by
+$\theta \log 2 = `r num(theta_rice * log(2), 4)`$ tons per hectare.
 
 ```{r}
 #| label: rice-scenario
@@ -1004,16 +992,13 @@ VariationScenario(
   Xvar = "TEMPERATURES",
   Xdir = "HIGH",
   inc_size = .5,
-  n_steps = 2
+  n_steps = 2,
+  add_opposite = FALSE
 )
-VariationTable(model_rice, Xvar = "TEMPERATURES", Xdir = "HIGH")
 ```
 
-`VariationTable()` therefore gives the exact change, and its semi-elasticity is
-$\clr(\hat b)_{\text{HIGH}}$ divided by the norm of $\clr(e_{\text{HIGH}})$,
-because the direction is scaled to norm one. In this observation the share of
-low days is $3 \cdot 10^{-7}$: it is a zero replaced by a small constant before
-taking logs, a point we come back to in the conclusion.
+Above is the scenario towards the vertex `HIGH` for the first observation
+(`r rice_yields$PROVINCE[1]`, `r rice_yields$YEAR[1]`).
 
 ## Composition on scalar: the car market
 
@@ -1026,93 +1011,52 @@ and a dummy for the months with a scrapping subsidy.
 #| label: car-fit
 #| code-fold: false
 
+# Five segment shares as one matrix column
+car_market$SEGMENTS <- as.matrix(car_market[,
+  c("SEG_A", "SEG_B", "SEG_C", "SEG_D", "SEG_E")
+])
+
 model_car <- lmCoDa(
-  ilr(cbind(SEG_A, SEG_B, SEG_C, SEG_D, SEG_E)) ~
+  ilr(SEGMENTS) ~
     HOUSEHOLD_EXPENDITURE + GDP + log(GAS_PRICE) + SCRAPPING_SUBSIDY,
   data = car_market
 )
+```
+
+```{r}
+#| label: car-impacts
+#| code-fold: false
+
 impacts_car <- Impacts(model_car, Xvar = "log(GAS_PRICE)")
 subset(impacts_car, Yl == "SEG_A")
-confint(model_car, parm = "log(GAS_PRICE)", y_ref = "SEG_A")
 ```
 
 ```{r}
 #| label: car-theta
 
-# Impact of the log diesel price on the ratio SEG_E / SEG_A, and its interval
+# Impact of the log diesel price on the ratio SEG_E / SEG_A
 theta_car <- with(impacts_car, FI[Yj == "SEG_E" & Yl == "SEG_A"])
-ci_car <- confint(model_car, parm = "log(GAS_PRICE)", y_ref = "SEG_A")
-ci_car_E <- unlist(ci_car[ci_car$Y == "SEG_E", c("2.5 %", "97.5 %")])
 ```
 
-By @eq-imp-cs, the impacts are differences of clr coefficients, so they equal
-the differences given by `confint()` with `y_ref = "SEG_A"`, which come with
-their intervals. For the ratio SEG_E/SEG_A, $\theta = `r num(theta_car)`$, with
-the interval $[`r num(ci_car_E[1])`, `r num(ci_car_E[2])`]$. Since the variable
-is the log of the price, a rise of $10\%$ of the diesel price multiplies the
-fitted ratio SEG_E/SEG_A by exactly $1.1^\theta = `r num(1.1^theta_car, 3)`$, in
-every month.
-
-The semi-elasticities of @sec-impacts, in contrast, depend on the month through
-$\hat y_0$:
+For the ratio SEG_E/SEG_A, $\theta = `r num(theta_car)`$. Here $Z$ is the log of
+the diesel price, so a rise of $10\%$ of the price is an additive change
+$\delta = \log 1.1$ of $Z$. By @eq-imp-cs, the fitted ratio SEG_E/SEG_A then
+changes relatively by exactly
+$100(e^{\delta\theta} - 1)\% = 100(1.1^\theta - 1)\% = `r num(100 * (1.1^theta_car - 1), 1)`\%$,
+in every month.
 
 ```{r}
 #| label: car-elasticities
 #| code-fold: false
 
-Elasticities(model_car, Xvar = "log(GAS_PRICE)", obs = 1)
-Elasticities(model_car, Xvar = "log(GAS_PRICE)", obs = nrow(car_market))
+el_car <- Elasticities(model_car, Xvar = "log(GAS_PRICE)", obs = 1)
+el_car
 ```
 
-Because the variable is a log, they are elasticities with respect to the price:
-a rise of $1\%$ of the price changes the share of segment A by about
-$`r num(Elasticities(model_car, "log(GAS_PRICE)", obs = 1)[1, "SEG_A"])`\%$ in
-the first month, but by about
-$`r num(Elasticities(model_car, "log(GAS_PRICE)", obs = nrow(car_market))[1, "SEG_A"])`\%$
-in the last one. @fig-car-scenario shows the exact path of the five shares in
-the last month, when the price moves around its observed value.
-
-```{r}
-#| label: fig-car-scenario
-#| fig-cap: "Fitted segment shares in the last month of the data, when the
-#|   diesel price moves around its observed value (dotted line). The ratios
-#|   between shares change by constant factors; the shares themselves do not."
-
-# Exact scenario along the log price, for the last month
-last_month <- nrow(car_market)
-scenario_car <- VariationScenario(
-  model_car,
-  Xvar = "log(GAS_PRICE)",
-  obs = last_month,
-  inc_size = .01,
-  n_steps = 40
-)
-
-# One row per (price, segment) for ggplot
-segment_shares <- scenario_car$Y
-car_long <- data.frame(
-  gas_price = rep(exp(scenario_car$X), times = ncol(segment_shares)),
-  segment = rep(colnames(segment_shares), each = nrow(segment_shares)),
-  share = as.vector(segment_shares)
-)
-
-series_colors <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac")
-ggplot(car_long, aes(gas_price, share, colour = segment)) +
-  geom_vline(
-    xintercept = car_market$GAS_PRICE[last_month],
-    linetype = "dotted",
-    colour = "#666666"
-  ) +
-  geom_line(linewidth = .8) +
-  scale_colour_manual(values = series_colors) +
-  labs(
-    x = "Diesel price (including VAT)",
-    y = "Fitted share",
-    colour = "Segment"
-  ) +
-  theme_minimal() +
-  theme(legend.position = "top")
-```
+A rise of $1\%$ of the diesel price is a small additive change
+$\delta = \log 1.01 \approx 0.01$ of $Z$. By @eq-se-cs, in the first month, the
+fitted share of segment A then changes relatively by about
+$100 \delta E_A\% \approx `r num(el_car[1, "SEG_A"])`\%$.
 
 ## Composition on composition: French elections
 
@@ -1126,44 +1070,31 @@ pair of parties and each pair of age groups. @fig-sre draws them all.
 ```{r}
 #| label: fig-sre
 #| fig-cap: "Share-ratio elasticities of the vote shares with respect to the
-#|   age composition. Each symbol is one pair of parties (column) and one pair
-#|   of age groups (row); its size and color give the value."
+#|   age composition."
 
 sre_election <- ShareRatioElasticities(model_election, Xvar = "age")
 plot(sre_election, n_bins = 5)
 ```
 
 ```{r}
-#| label: sre-max
+#| label: sre-extreme-right
 
-# Largest share-ratio elasticity
-sre_max <- sre_election[which.max(sre_election$SRE), ]
+# Top-right block: left/ER and right/ER against Age_4064/Age_1839 and Age_65plus/Age_1839
+sre_er <- subset(
+  sre_election,
+  Yj %in% c("left", "right") & Yl == "extreme_right" & Xl == "Age_1839"
+)
 ```
 
-The largest value is `r num(sre_max$SRE)`, for the ratio
-`r sre_max$Yj`/`r sre_max$Yl` with respect to the ratio
-`r sre_max$Xj`/`r sre_max$Xl`: when the second ratio rises by $1\%$, the first
-rises by about `r num(sre_max$SRE)`$\%$. Swapping the two parties, or the two
-age groups, only changes the sign, which explains the symmetry of @fig-sre.
-
-Are such values significant? Along a vertex direction $e_m$, @eq-imp-cc is the
-difference $\hat B_{jm} - \hat B_{lm}$, and `confint()` with `y_ref` gives its
-interval:
-
-```{r}
-#| label: election-confint
-#| code-fold: false
-
-ci_election <- confint(model_election, parm = "age", y_ref = "left")
-subset(ci_election, X == "Age_65plus")
-```
-
-With 95 departments, the intervals are wide and both contain zero: the age
-composition alone does not separate the parties significantly in this model.
+The clearest pattern is in the top-right block of @fig-sre. When the 40–64 or
+the 65+ group grows by $1\%$ compared with the 18–39 group, the left and the
+right each gain between `r num(min(sre_er$SRE))`$\%$ and
+`r num(max(sre_er$SRE))`$\%$ compared with the extreme right: younger
+departments lean towards the extreme right.
 
 The clr coefficients and their intervals do not depend on the coordinates chosen
-in the formula (@sec-app-cov). We check it by refitting the model with alr
-coordinates for the age, and then for the vote:
+in the formula. We check it by refitting the model with alr coordinates for the
+age, and then for the vote:
 
 ```{r}
 #| label: election-invariance
@@ -1193,137 +1124,28 @@ c(
 )
 ```
 
-Finally, @fig-first-order compares the exact path of the vote shares
-(`VariationScenario()`) with the first-order approximation @eq-first-order
-(`VariationTable()`), for the first department, when the age composition moves
-towards the vertex `Age_65plus`.
-
-```{r}
-#| label: first-order-data
-
-# Exact path for h from -3 to 3, along the 65+ vertex scaled to norm one
-step_size <- .05
-n_steps <- 60
-h <- step_size * (-n_steps:n_steps)
-scenario_election <- VariationScenario(
-  model_election,
-  Xvar = "age",
-  Xdir = "Age_65plus",
-  inc_size = step_size,
-  n_steps = n_steps
-)
-vote_exact <- scenario_election$Y
-age_exact <- scenario_election$X
-
-# First order: y0 * (1 + h * eta), with eta from VariationTable()
-eta <- unlist(VariationTable(model_election, Xvar = "age", Xdir = "Age_65plus")[
-  "Elasticity",
-])
-y0 <- vote_exact[h == 0, ]
-vote_first <- sapply(
-  names(y0),
-  function(party) y0[party] * (1 + h * eta[party])
-)
-
-# Row of the path closest to a given step h
-row_at <- function(step) {
-  which.min(abs(h - step))
-}
-```
-
-```{r}
-#| label: fig-first-order
-#| fig-cap: "Fitted vote shares of the first department when the age
-#|   composition moves along the 65+ vertex: exact path (solid) and first-order
-#|   approximation (dashed)."
-
-# One row per (h, party, method) for ggplot
-parties <- colnames(vote_exact)
-first_order_long <- data.frame(
-  h = rep(h, times = 2 * length(parties)),
-  party = factor(
-    rep(rep(parties, each = length(h)), times = 2),
-    levels = parties
-  ),
-  method = rep(c("exact", "first order"), each = length(h) * length(parties)),
-  share = c(as.vector(vote_exact), as.vector(vote_first))
-)
-labels_at_end <- subset(first_order_long, h == max(h) & method == "exact")
-
-ggplot(first_order_long, aes(h, share, colour = party, linetype = method)) +
-  geom_hline(yintercept = 0, colour = "#666666") +
-  geom_line(linewidth = .8) +
-  geom_text(
-    data = labels_at_end,
-    aes(label = party),
-    colour = "#191919",
-    hjust = -.1,
-    show.legend = FALSE
-  ) +
-  scale_colour_manual(values = series_colors[1:3], guide = "none") +
-  scale_x_continuous(breaks = -3:3, expand = expansion(mult = c(.02, .25))) +
-  labs(
-    x = "Step h along the 65+ vertex",
-    y = "Fitted vote share",
-    linetype = NULL
-  ) +
-  theme_minimal() +
-  theme(legend.position = "top")
-```
-
-At $h = 1$, the share of the 65+ group goes from
-`r num(age_exact[row_at(0), "Age_65plus"])` to
-`r num(age_exact[row_at(1), "Age_65plus"])`, and the two curves are still close.
-They then drift apart: at $h = 3$, the first-order share of the extreme right is
-`r num(vote_first[row_at(3), "extreme_right"], 3)`, a negative share, while the
-exact share is `r num(vote_exact[row_at(3), "extreme_right"], 3)`. The
-first-order table is a good summary for small changes only; for large ones,
-`VariationScenario()` gives the exact answer.
-
 # Conclusion and limitations {#sec-conclusion}
 
 `CoDaImpact` turns a linear model fitted on log-ratio coordinates into
 statements about shares. All its interpretations follow the fitted response
 along a straight line $x \oplus h \odot u$ of the simplex. Along such a line,
-the share-ratio impacts are constant: they are the same for every step and every
-observation. The changes in the shares themselves are not: they depend on the
-observation, and the first-order table describes them well only for small steps,
-as the election example shows. The clr coefficients and their confidence
-intervals do not depend on the choice of ilr or alr coordinates.
+the share-ratio impacts are constant: they are the same for every observation.
+The changes in the shares themselves are not: they depend on the observation.
+The clr coefficients and their confidence intervals do not depend on the choice
+of ilr or alr coordinates.
 
 The package has the following limitations.
 
-- **Zeros.** The log-ratio coordinates need positive shares, so zeros must be
-  replaced by a small positive value before the fit, as in the `rice_yields`
-  data. The results can depend on that value.
-- **Only `lm()` and ordinary least squares.** Other estimators, such as
-  generalized linear models or robust and penalized fits, are not supported.
-- **Weights.** A model fitted with weights can be passed to `ToSimplex()`, but
-  weights have no clear interpretation in this setting.
-- **Scalar on scalar.** When the response and the explanatory variable are both
-  scalar, the model is an ordinary regression with a constant marginal effect,
-  and the package does not treat this case.
-- **Intervals at one observation.** `confint()` has an argument `obs` for
-  intervals of the elasticities at one observation, but it is not yet
-  implemented.
-- **Vertex directions in `Impacts()`.** With a vertex `Xdir`, the pairs of parts
-  that do not contain the vertex give infinite values, which the user must drop
-  (@sec-package).
-
-Natural extensions are intervals for the elasticities at one observation, the
-support of other estimators, and a treatment of zeros within the package.
+- The log-ratio coordinates need positive shares, so zeros must be replaced by a
+  small positive value before the fit. The results can depend on that value.
+- Only `lm()` and ordinary least squares are supported. Other estimators, such
+  as generalized linear models, are not yet supported.
 
 # Use of generative AI {.unnumbered}
 
-<!-- Mandatory: see https://computo-journal.org/site/about.html#generative-ai-policy
-     Keep one of the two paragraphs and adapt it. -->
-
-The authors used [tool, version] to assist with [language editing / formatting /
-code readability / ...] and to shape the content by [drafting part of the text /
-summarising the literature / suggesting methods / writing code for ...]. The
-authors checked all the content and take full responsibility for it.
-
-No generative AI tool was used in the preparation of this article.
+The authors used Claude Code to assist with language editing and code
+readability. The authors checked all the content and take full responsibility
+for it.
 
 # References {.unnumbered}
 
@@ -1337,21 +1159,26 @@ No generative AI tool was used in the preparation of this article.
 We prove @prp-clr-cov for a compositional response and a compositional
 explanatory variable $X$ with $l$ parts; the scalar cases follow by replacing
 $F_x$ or $K_y$ by $1$. We use the notation of the model in coordinates,
-$Y^* = \mathbf{X} \Theta + E$, and assume that $\mathbf{X}$ has full column
-rank.
+$Y^* = \mathbf{X} \Theta + E$, and treat $\mathbf{X}$ as fixed (for random
+regressors, all results hold conditionally on $\mathbf{X}$). We also assume that
+$\mathbf{X}$ has full column rank.
 
 **Step 1: covariance in coordinates.** The OLS estimate is
 $\hat\Theta = C \mathbf{X}^\top Y^*$, so
 $\hat\Theta - \Theta = C \mathbf{X}^\top E$. The rows of $E$ are independent
 with covariance $\Sigma$, so for rows $r, r'$ of $\Theta$ and columns $a, a'$,
 $$
-    \cov(\hat\Theta_{ra}, \hat\Theta_{r'a'})
-    = \sum_{i=1}^n (C \mathbf{X}^\top)_{ri} (C \mathbf{X}^\top)_{r'i} \, \Sigma_{aa'}
-    = (C \mathbf{X}^\top \mathbf{X} C)_{rr'} \Sigma_{aa'}
-    = C_{rr'} \Sigma_{aa'} .
+    \begin{aligned}
+      \cov(\hat\Theta_{ra}, \hat\Theta_{r'a'})
+       & = \sum_{i=1}^n (C \mathbf{X}^\top)_{ri} (C \mathbf{X}^\top)_{r'i} \, \Sigma_{aa'} \\
+       & = (C \mathbf{X}^\top \mathbf{X} C)_{rr'} \Sigma_{aa'}                             \\
+       & = C_{rr'} \Sigma_{aa'} .
+    \end{aligned}
 $$
-The rows of $\Theta$ for the coordinates of $X$ hold $B^{*\top}$. Hence, for
-coordinates $a, a'$ of the response and $s, s'$ of $X$,
+
+The rows of $\Theta$ corresponding to $X$ hold $B^{*\top}$. Recall that $C_x$ is
+the slice of $C$ corresponding to $X$. Hence, for coordinates $a, a'$ of the
+response and $s, s'$ of $X$,
 $$
     \cov(\hat B^*_{as}, \hat B^*_{a's'}) = \Sigma_{aa'} (C_x)_{ss'} .
 $$
@@ -1360,94 +1187,42 @@ $$
 $\hat B_{kj} = \sum_{a, s} (K_y)_{ka} \hat B^*_{as} (F_x)_{sj}$. The covariance
 is bilinear, so
 $$
-    \cov(\hat B_{kj}, \hat B_{k'j'})
-    = \sum_{a, a', s, s'} (K_y)_{ka} (K_y)_{k'a'} \Sigma_{aa'} \, (F_x)_{sj} (F_x)_{s'j'} (C_x)_{ss'}
-    = (K_y \Sigma K_y^\top)_{kk'} (F_x^\top C_x F_x)_{jj'} ,
+    \begin{aligned}
+      \cov(\hat B_{kj}, \hat B_{k'j'})
+       & = \sum_{a, s} \sum_{a', s'} (K_y)_{ka} (F_x)_{sj} (K_y)_{k'a'} (F_x)_{s'j'} \cov( \hat B^*_{as} , \hat B^*_{a's'} )        \\
+       & = \sum_{a, a', s, s'} \big [ (K_y)_{ka} (K_y)_{k'a'} \Sigma_{aa'} \big ] \big [ (F_x)_{sj} (F_x)_{s'j'} (C_x)_{ss'} \big ] \\
+       & = (K_y \Sigma K_y^\top)_{kk'} (F_x^\top C_x F_x)_{jj'}                                                                     \\
+       & = (\Omega_y)_{kk'} (\Omega_x)_{jj'} ,
+    \end{aligned}
 $$
 which is @prp-clr-cov.
 
-**Step 3: invariance to the choice of coordinates.** For any pair $(F, K)$ of
-@eq-FK, $F K = I$ (because $x^* = F K x^*$ for all $x^*$), $K F = G$, and
-$F 1 = 0$, $1^\top K = 0$, so that $F G = F$ and $G K = K$. Let $(F', K')$ be
-another pair for the same simplex. The new coordinates are
-$x^{*\prime} = F' \clr(x) = T x^*$ with $T \defeq F' K$, which is invertible
-with inverse $F K'$.
-
-- *Coefficients.* Changing the coordinates of the response by $T_y$ and those of
-  $X$ by $T_x$ changes the OLS estimate to
-  $\hat B^{*\prime} = T_y \hat B^* T_x^{-1}$. Then
-  $K_y' \hat B^{*\prime} F_x' = K_y' F_y' K_y \hat B^* F_x K_x' F_x' = G_d K_y \hat B^* F_x G_l = \hat B$.
-- *Response factor.* The error covariance becomes
-  $\Sigma' = T_y \Sigma T_y^\top$, and
-  $K_y' \Sigma' K_y'^\top = G_d K_y \Sigma K_y^\top G_d = K_y \Sigma K_y^\top$.
-  With $\Sigma = F_y \Omega_y F_y^\top$, this common value is
-  $G_d \Omega_y G_d = \Omega_y$, the clr covariance of the errors.
-- *Explanatory factor.* The regressor matrix becomes
-  $\mathbf{X}' = \mathbf{X} M$, where $M$ is block diagonal with $T_x^\top$ in
-  the block of $X$ and identities elsewhere. Then $C' = M^{-1} C M^{-\top}$ and
-  $C_x' = T_x^{-\top} C_x T_x^{-1}$, so
-  $F_x'^\top C_x' F_x' = (T_x^{-1} F_x')^\top C_x (T_x^{-1} F_x')$, and
-  $T_x^{-1} F_x' = F_x K_x' F_x' = F_x G_l = F_x$. Hence $\Omega_x$ is
-  unchanged.
-
-**Step 4: exact intervals.** Under normal errors, $\hat\Theta$ is normal, and
-$(n - p) \hat\Sigma = \hat E^\top \hat E$ follows a Wishart distribution with
-$n - p$ degrees of freedom and scale $\Sigma$, independent of $\hat\Theta$
-[@mardia1979]. For $w = K_y^\top e^{(k)}$, with $e^{(k)}$ the $k$-th canonical
-vector of $\bR^d$, $(\hat\Omega_y)_{kk} = w^\top \hat\Sigma w$, and
-$(n - p) \, w^\top \hat\Sigma w / w^\top \Sigma w \sim \chi^2_{n-p}$. Since
-$\hat B_{kj}$ is normal with mean $B_{kj}$ and variance
-$(\Omega_y)_{kk} (\Omega_x)_{jj}$, and $\Omega_x$ depends on $\mathbf{X}$ only,
-$$
-    \frac{\hat B_{kj} - B_{kj}}{\sqrt{(\hat\Omega_y)_{kk} (\Omega_x)_{jj}}} \sim t_{n-p} ,
-$$
-which gives @eq-ci-clr. The same argument with
-$w = K_y^\top (e^{(k)} - e^{(r)})$ gives the intervals for the differences
-@eq-var-diff.
-
 ## First-order variation of the response {#sec-app-eta}
 
-Let $c(h) \defeq \clr \hat y(h) = \clr \hat y_0 + h g$, as in @eq-path-g. Since
-$\hat y(h) = \cC(\exp c(h))$, each part satisfies
+Let $c(h) \defeq \clr \hat y(h) = \clr \hat y_0 + h g$, as in @eq-path-response.
+Since $\hat y(h) = \cC(\exp c(h))$, each part satisfies
 $$
-    \log \hat y_j(h) = c_j(h) - \log \sum_{k=1}^d \exp c_k(h) .
+    \begin{aligned}
+      \hat y_j(h)      & = \exp c_j(h) / \sum_{k} \exp c_{k}(h) ,   \\
+      \log \hat y_j(h) & = c_j(h) - \log \sum_{k=1}^d \exp c_k(h) .
+    \end{aligned}
 $$
 
-**First derivative.** Differentiating, and using
-$\exp c_k(h) / \sum_{k'} \exp c_{k'}(h) = \hat y_k(h)$,
+**First derivative.** Differentiating in $h$, we get
 $$
-    \frac{\diff}{\diff h} \log \hat y_j(h) = g_j - \sum_{k=1}^d \hat y_k(h) \, g_k
-    = g_j - \hat y(h)^\top g .
+    \begin{aligned}
+      \frac{\diff}{\diff h} \log \hat y_j(h) & = g_j - \frac{\sum_k \exp(c_k (h)) g_k}{\sum_k \exp(c_k (h))} \\
+                                             & = g_j - \sum_{k=1}^d \hat y_k(h) g_k                          \\
+                                             & = g_j - \hat y(h)^\top g .
+    \end{aligned}
 $$
+
 At $h = 0$, this is
 $\eta = g - 1_d \hat y_0^\top g = (I_d - 1_d \hat y_0^\top) g$, which is
-@eq-eta. Since $\hat y_0^\top 1_d = 1$,
-$\hat y_0^\top \eta = \hat y_0^\top g - \hat y_0^\top g = 0$. A first-order
-expansion of $\log \hat y_j(h)$, then of the exponential, gives @eq-first-order.
-
-The same computation applies to the explanatory variable, with $x_0$ in place of
-$\hat y_0$ and $g = \clr(u)$: then $\rho = (I_l - 1_l x_0^\top) \clr(u)$, and
-since $\clr(u) = \log u - c \, 1_l$ for some constant $c$,
-$\rho_k = \log u_k - x_0^\top \log u$. With $g = \hat B \clr(e_m)$, the vector
-$\clr(e_m)$ is the $m$-th canonical vector minus $\frac1l 1_l$, and the rows of
-$\hat B$ sum to zero, so $g = \hat B e^{(m)}$ is the $m$-th column of $\hat B$,
-and $\eta$ is the $m$-th column of $E$.
-
-**Accuracy of the first-order approximation.** Differentiating once more,
-$$
-    \frac{\diff^2}{\diff h^2} \log \hat y_j(h)
-    = -\sum_{k=1}^d \hat y_k(h) \big( g_k - \hat y(h)^\top g \big)^2 ,
-$$
-minus the variance of the entries of $g$ weighted by the shares $\hat y(h)$. It
-is the same for every part $j$, and by Popoviciu's inequality it is at most
-$(\max_k g_k - \min_k g_k)^2 / 4$ in absolute value. By Taylor's theorem, for
-every $j$ and $h$,
-$$
-    \big| \log \hat y_j(h) - \log \hat y_{0j} - h \eta_j \big|
-    \le \frac{h^2}{8} \big( \max_k g_k - \min_k g_k \big)^2 .
-$$
-The approximation of the log-shares is therefore accurate when $h$ times the
-spread of the entries of $g$ is small, and deteriorates quadratically otherwise.
+@eq-eta. To first order, $\log \hat y_j(h) \approx \log \hat y_{0j} + h \eta_j$,
+so
+$\hat y_j(h) \approx \hat y_{0j} \exp (h \eta_j) \approx \hat y_{0j} (1 + h \eta_j)$,
+which gives @eq-first-order.
 
 # Session information {.appendix .unnumbered}
 
